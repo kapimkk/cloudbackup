@@ -34,7 +34,7 @@ public sealed class DatabaseBackupStrategy(
     public BackupJobType SupportedType => BackupJobType.Database;
 
     /// <inheritdoc />
-    public async Task<string> PrepareSourceArtifactAsync(
+    public async Task<PreparedArtifact> PrepareSourceArtifactAsync(
         BackupJob job,
         string workingDirectory,
         CancellationToken cancellationToken = default)
@@ -59,7 +59,7 @@ public sealed class DatabaseBackupStrategy(
         var extension = string.IsNullOrWhiteSpace(template.DefaultExtension) ? ".bin" : template.DefaultExtension;
         var stamp = DateTimeOffset.Now;
         var dumps = new List<string>();
-        var failures = new List<string>();
+        var notices = new List<string>();
 
         foreach (var name in databases)
         {
@@ -79,29 +79,31 @@ public sealed class DatabaseBackupStrategy(
                 if (!string.IsNullOrEmpty(database.Password))
                     detail = detail.Replace(database.Password, "[redigido]", StringComparison.Ordinal);
 
-                failures.Add(name + ": " + detail);
-                await logger.LogErrorAsync(
-                        $"Dump do banco '{name}' na tarefa '{job.Name}' falhou. {detail}",
-                        cancellationToken: cancellationToken)
-                    .ConfigureAwait(false);
+                var notice = $"O banco '{name}' da tarefa '{job.Name}' não entrou no backup. Motivo: {detail}";
+                notices.Add(notice);
+                await logger.LogWarningAsync(notice, cancellationToken).ConfigureAwait(false);
             }
         }
 
-        if (failures.Count > 0)
+        if (dumps.Count == 0)
         {
-            throw new BackupExecutionException(
-                $"A tarefa '{job.Name}' não concluiu todos os bancos. " + string.Join(" ", failures));
+            var reason = notices.Count == 0
+                ? $"A tarefa '{job.Name}' não gerou dump."
+                : $"A tarefa '{job.Name}' não gerou dump. " + string.Join(" ", notices);
+            throw new BackupExecutionException(reason);
         }
 
+        var warning = notices.Count == 0 ? null : string.Join(" ", notices);
         if (dumps.Count == 1 && !job.CompressToZip)
-            return dumps[0];
+            return new PreparedArtifact(dumps[0], warning);
 
         var zipPath = Path.Combine(workingDirectory, ArtifactNames.Create(job.Name, stamp, ".zip"));
         await logger.LogInformationAsync(
                 $"Compactando {dumps.Count.ToString(CultureInfo.InvariantCulture)} dump(s) da tarefa '{job.Name}'.",
                 cancellationToken)
             .ConfigureAwait(false);
-        return await compression.CompressAsync(dumps, zipPath, progress: null, cancellationToken).ConfigureAwait(false);
+        var archive = await compression.CompressAsync(dumps, zipPath, progress: null, cancellationToken).ConfigureAwait(false);
+        return new PreparedArtifact(archive, warning);
     }
 
     private async Task<IReadOnlyList<string>> ResolveDatabasesAsync(

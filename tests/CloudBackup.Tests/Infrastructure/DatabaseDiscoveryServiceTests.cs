@@ -22,7 +22,7 @@ public class DatabaseDiscoveryServiceTests
 
         Assert.Equal(["erp", "loja"], names);
         var call = Assert.Single(runner.Calls);
-        Assert.Equal("psql", call.FileName);
+        Assert.Equal("psql", Path.GetFileNameWithoutExtension(call.FileName));
         Assert.DoesNotContain("segredo", call.Arguments, StringComparison.Ordinal);
         Assert.Equal("segredo", call.EnvironmentVariables["PGPASSWORD"]);
     }

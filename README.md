@@ -42,6 +42,7 @@ tests/
 samples/                        exemplos de config.json e db_commands.json
 packaging/                      guia curto copiado para a pasta publicada
 docs/arquitetura.md
+docs/chaves-json.md             de onde copiar projeto, e-mail, ID da chave e chave privada
 ```
 
 Regra de dependência:
@@ -69,8 +70,8 @@ Ou dê um duplo clique em `CloudBackup.UI.exe`.
 
 O duplo clique abre só a janela, na aba **Envio**. A barra superior mostra o estado e o botão **Executar backups habilitados agora**, que grava as tarefas da tela e roda o mesmo fluxo do `--run` sem travar a janela. A barra de progresso fica indeterminada enquanto a execução anda, e a última linha do log aparece no status.
 
-- **Envio:** escolhe pastas ou arquivos no Windows ou no Linux e envia ao Drive. **Gerar dump e enviar** localiza `pg_dump` e `psql`, gera o dump do PostgreSQL local (host, porta, usuário e senha da aba Configurações) e envia todos os bancos de usuário. A pasta `backup` nasce na raiz do executável: `backup/pendentes` guarda o que ainda não foi, `backup/enviados` guarda o que já saiu, e `backup/ledger.json` separa as listas **Pendente para enviar** e **Atualizado no Drive**. Uma seleção de arquivos que não mudou não é enviada de novo.
-- **Configurações:** pasta do aplicativo, conta Google, ID da pasta do Drive, caminhos de `pg_dump`, `psql`, `mysqldump` e `mysql`, e o PostgreSQL local. Projeto, e-mail, ID da chave e chave privada são preenchidos na tela; ao salvar, o aplicativo grava `credentials/chaves.json`. **Detectar no sistema** procura os programas nas pastas padrão do Windows (`Program Files\PostgreSQL\{versão}\bin` e instalações MySQL) e do Linux (`/usr/lib/postgresql/{versão}/bin`, `/usr/bin` e equivalentes). Salvar grava o `config.json`, aplica host, porta, usuário e senha nas tarefas PostgreSQL e atualiza o programa usado nos comandos.
+- **Envio:** escolhe pastas ou arquivos no Windows ou no Linux e envia ao Drive. **Gerar dump e enviar** localiza `pg_dump` e `psql`, gera o dump do PostgreSQL local (host, porta, usuário e senha da aba Configurações) e envia os bancos de usuário. Um banco que falha fica avisado, com o nome e o motivo, e os outros seguem. A pasta `backup` nasce na raiz do executável: `backup/pendentes` guarda o que ainda não foi, `backup/enviados` guarda o que já saiu, e `backup/ledger.json` separa as listas **Pendente para enviar** e **Atualizado no Drive**. Uma seleção de arquivos que não mudou não é enviada de novo.
+- **Configurações:** pasta do aplicativo, conta Google, ID da pasta do Drive, caminhos de `pg_dump`, `psql`, `mysqldump` e `mysql`, e o PostgreSQL local. Projeto, e-mail, ID da chave e chave privada são preenchidos na tela; ao salvar, o aplicativo grava `credentials/chaves.json`. A origem desses quatro campos está em `docs/chaves-json.md`. **Detectar no sistema** procura os programas nas pastas padrão do Windows (`Program Files\PostgreSQL\{versão}\bin` e instalações MySQL) e do Linux (`/usr/lib/postgresql/{versão}/bin`, `/usr/bin` e equivalentes). Salvar grava o `config.json`, aplica host, porta, usuário e senha nas tarefas PostgreSQL e atualiza o programa usado nos comandos.
 - **Tarefas:** lista com tipo, interruptor e **Executar**. O formulário troca entre arquivos e banco. Pastas e arquivos entram pelo seletor do sistema. O banco usa os motores de `db_commands.json`, lista os bancos do servidor e aceita vários de uma vez, ou todos os que existirem na hora do backup. A prévia do comando mascara a senha. **Salvar tarefas** grava só essa seção. Se o comando ainda for só `pg_dump` ou `psql`, a execução troca pelo caminho encontrado no sistema.
 - **Google Drive:** conta de serviço ou OAuth, com texto de ajuda. **Escolher JSON** pode copiar a chave para `credentials/` e guardar o caminho relativo. Um link de pasta do Drive é reduzido ao ID. **Testar conexão** e **Autorizar OAuth no navegador** usam o que já está gravado.
 - **Agendamento:** mostra o agendador do sistema. Se a pasta foi movida, o aviso **Atualizar caminho no agendador** regrava a tarefa. **Configurar no agendador do sistema** salva a preferência e registra. **Remover agendamento automático** tira só a tarefa do sistema.
@@ -186,7 +187,7 @@ Para cada tarefa selecionada:
 
 1. Cria `temp/{id}_{instante}`.
 2. Arquivos e pastas: confere os caminhos e compacta a árvore em ZIP, sempre. Pastas e arquivos soltos podem vir juntos. A leitura usa blocos de 81920 bytes.
-3. Banco: monta o comando do modelo, executa o programa e exige código de saída 0 e um dump com tamanho maior que zero. Se `compressToZip` estiver ligado, o dump também vira ZIP.
+3. Banco: monta o comando do modelo, executa o programa e exige código de saída 0 e um dump com tamanho maior que zero. Se um banco falha e outro da mesma tarefa conclui, o que falhou fica como aviso, com o nome e o motivo, e o restante segue para o ZIP e o envio. Se nenhum dump for gerado, a tarefa falha. Se `compressToZip` estiver ligado, os dumps concluídos também viram ZIP.
 4. O nome do artefato é `{NomeSanitizado}_{yyyyMMdd_HHmmss}.ext`, em `staging/`.
 5. O arquivo sobe ao Google Drive em blocos de 10 MiB, com as propriedades `CloudBackupJobId` e `CloudBackupJobName`.
 6. Se o envio for confirmado e `keepLocalCopy` for falso, a cópia local é apagada. A retenção apaga no Drive os arquivos dessa tarefa que passarem do limite. Uma falha só da retenção fica como aviso e não desfaz o envio.

@@ -126,14 +126,17 @@ public sealed class DriveDeskService(
         var work = workspace.CreateJobWorkingDirectory(key);
         try
         {
-            var artifact = await strategy.PrepareSourceArtifactAsync(job, work, cancellationToken).ConfigureAwait(false);
-            var destination = Path.Combine(paths.PendingDirectory, Path.GetFileName(artifact));
+            var prepared = await strategy.PrepareSourceArtifactAsync(job, work, cancellationToken).ConfigureAwait(false);
+            var destination = Path.Combine(paths.PendingDirectory, Path.GetFileName(prepared.Path));
             if (File.Exists(destination))
                 File.Delete(destination);
-            File.Move(artifact, destination);
+            File.Move(prepared.Path, destination);
             await UploadAndStoreAsync(ledger, key, "PostgreSQL local", "PostgreSQL", string.Join(", ", names), fingerprint, destination, job, cancellationToken)
                 .ConfigureAwait(false);
-            return new DriveDeskResult(true, "Dump do PostgreSQL enviado para o Drive (" + names.Count.ToString(CultureInfo.InvariantCulture) + " banco(s)).");
+            var message = string.IsNullOrWhiteSpace(prepared.Warning)
+                ? "Dump do PostgreSQL enviado para o Drive (" + names.Count.ToString(CultureInfo.InvariantCulture) + " banco(s))."
+                : "Dump do PostgreSQL enviado para o Drive. " + prepared.Warning;
+            return new DriveDeskResult(true, message);
         }
         finally
         {

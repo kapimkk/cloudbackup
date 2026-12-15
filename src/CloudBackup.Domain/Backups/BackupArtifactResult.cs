@@ -11,7 +11,8 @@ public sealed record BackupArtifactResult(
     string? FinalFilePath,
     long FileSizeBytes,
     TimeSpan Duration,
-    string? ErrorMessage)
+    string? ErrorMessage,
+    string? Warning)
 {
     /// <summary>Cria um resultado com artefato gravado em staging.</summary>
     public static BackupArtifactResult Ok(
@@ -19,16 +20,17 @@ public sealed record BackupArtifactResult(
         string jobName,
         string finalFilePath,
         long fileSizeBytes,
-        TimeSpan duration)
+        TimeSpan duration,
+        string? warning = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(finalFilePath);
-        return new BackupArtifactResult(true, jobId, jobName, finalFilePath, fileSizeBytes, duration, null);
+        return new BackupArtifactResult(true, jobId, jobName, finalFilePath, fileSizeBytes, duration, null, warning);
     }
 
     /// <summary>Cria um resultado de falha sem artefato final.</summary>
     public static BackupArtifactResult Fail(string jobId, string jobName, TimeSpan duration, string errorMessage)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(errorMessage);
-        return new BackupArtifactResult(false, jobId, jobName, null, 0, duration, errorMessage);
+        return new BackupArtifactResult(false, jobId, jobName, null, 0, duration, errorMessage, null);
     }
 }

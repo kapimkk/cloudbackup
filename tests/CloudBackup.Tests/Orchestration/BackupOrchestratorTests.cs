@@ -1,5 +1,6 @@
 using CloudBackup.Application.Orchestration;
 using CloudBackup.Domain.Abstractions;
+using CloudBackup.Domain.Backups;
 using CloudBackup.Domain.Configuration;
 using CloudBackup.Domain.Database;
 using CloudBackup.Domain.Enums;
@@ -225,7 +226,7 @@ public sealed class BackupOrchestratorTests : TempWorkspace
 
         public BackupJobType SupportedType => BackupJobType.FilesAndFolders;
 
-        public async Task<string> PrepareSourceArtifactAsync(
+        public async Task<PreparedArtifact> PrepareSourceArtifactAsync(
             BackupJob job,
             string workingDirectory,
             CancellationToken cancellationToken = default)
@@ -233,7 +234,7 @@ public sealed class BackupOrchestratorTests : TempWorkspace
             await File.WriteAllTextAsync(Path.Combine(workingDirectory, "marker.txt"), "x", cancellationToken);
             Started.TrySetResult();
             await Task.Delay(Timeout.Infinite, cancellationToken);
-            return workingDirectory;
+            return PreparedArtifact.Ready(workingDirectory);
         }
     }
 }

@@ -4,6 +4,7 @@ using CloudBackup.Domain.Configuration;
 using CloudBackup.Domain.Database;
 using CloudBackup.Domain.Enums;
 using CloudBackup.Domain.Exceptions;
+using CloudBackup.Domain.Processes;
 using CloudBackup.Infrastructure.Backup;
 using CloudBackup.Tests.Support;
 
@@ -21,9 +22,9 @@ public sealed class DatabaseBackupStrategyTests : TempWorkspace
 
         var dump = await strategy.PrepareSourceArtifactAsync(job, Path.Combine(Root, "work"));
 
-        Assert.True(new FileInfo(dump).Length > 0);
+        Assert.True(new FileInfo(dump.Path).Length > 0);
         Assert.NotNull(runner.Last);
-        Assert.Equal("pg_dump", runner.Last.FileName);
+        Assert.Equal("pg_dump", Path.GetFileNameWithoutExtension(runner.Last.FileName));
         Assert.DoesNotContain("S3nha-Super-Secreta", runner.Last.Arguments, StringComparison.Ordinal);
         Assert.Equal("S3nha-Super-Secreta", runner.Last.EnvironmentVariables["PGPASSWORD"]);
         Assert.Contains("-h localhost", runner.Last.Arguments, StringComparison.Ordinal);
@@ -47,7 +48,7 @@ public sealed class DatabaseBackupStrategyTests : TempWorkspace
         await strategy.PrepareSourceArtifactAsync(DatabaseJob("mysql", "Segredo-Mysql"), Path.Combine(Root, "work"));
 
         Assert.NotNull(runner.Last);
-        Assert.Equal("mysqldump", runner.Last.FileName);
+        Assert.Equal("mysqldump", Path.GetFileNameWithoutExtension(runner.Last.FileName));
         Assert.DoesNotContain("Segredo-Mysql", runner.Last.Arguments, StringComparison.Ordinal);
         Assert.DoesNotContain("-p\"", runner.Last.Arguments, StringComparison.Ordinal);
         Assert.Equal("Segredo-Mysql", runner.Last.EnvironmentVariables["MYSQL_PWD"]);
@@ -96,8 +97,8 @@ public sealed class DatabaseBackupStrategyTests : TempWorkspace
 
         var artifact = await strategy.PrepareSourceArtifactAsync(job, Path.Combine(Root, "varios"));
 
-        Assert.Equal(".zip", Path.GetExtension(artifact));
-        using (var archive = System.IO.Compression.ZipFile.OpenRead(artifact))
+        Assert.Equal(".zip", Path.GetExtension(artifact.Path));
+        using (var archive = System.IO.Compression.ZipFile.OpenRead(artifact.Path))
         {
             Assert.Equal(2, archive.Entries.Count);
         }
@@ -109,6 +110,36 @@ public sealed class DatabaseBackupStrategyTests : TempWorkspace
 
         Assert.Contains("erp", failed.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("segredo", failed.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task One_failed_database_is_reported_and_the_other_dump_continues()
+    {
+        var runner = new SelectiveProcessRunner("erp");
+        var logger = new RecordingLogger();
+        var strategy = new DatabaseBackupStrategy(
+            new InMemoryTemplateProvider(),
+            runner,
+            logger,
+            new IdleDatabaseDiscovery(),
+            new CloudBackup.Infrastructure.Compression.CompressionService(logger));
+        var job = DatabaseJob("postgres", "segredo-parcial");
+        job.DatabaseConfig!.SelectedDatabases = ["loja", "erp"];
+        job.DatabaseConfig.DatabaseName = "loja";
+        job.CompressToZip = false;
+
+        var artifact = await strategy.PrepareSourceArtifactAsync(job, Path.Combine(Root, "parcial"));
+
+        Assert.True(File.Exists(artifact.Path));
+        Assert.Contains("loja", Path.GetFileName(artifact.Path), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("erp", Path.GetFileName(artifact.Path), StringComparison.OrdinalIgnoreCase);
+        Assert.NotNull(artifact.Warning);
+        Assert.Contains("erp", artifact.Warning, StringComparison.Ordinal);
+        Assert.Contains("código 1", artifact.Warning, StringComparison.Ordinal);
+        var warning = Assert.Single(logger.Warnings);
+        Assert.Contains("erp", warning, StringComparison.Ordinal);
+        Assert.Contains("código 1", warning, StringComparison.Ordinal);
+        Assert.DoesNotContain("segredo-parcial", logger.AllText, StringComparison.Ordinal);
     }
 
     private static BackupJob DatabaseJob(string engine, string password)
@@ -130,6 +161,50 @@ public sealed class DatabaseBackupStrategyTests : TempWorkspace
                 Password = password
             }
         };
+    }
+
+    private sealed class SelectiveProcessRunner(string failWhenArgumentsContain) : IProcessRunner
+    {
+        public Task<ProcessResult> RunAsync(ProcessExecution execution, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(execution);
+            var failed = execution.Arguments.Contains(failWhenArgumentsContain, StringComparison.OrdinalIgnoreCase);
+            if (!failed)
+            {
+                var output = LastQuotedPath(execution.Arguments);
+                if (!string.IsNullOrWhiteSpace(output))
+                {
+                    var directory = Path.GetDirectoryName(output);
+                    if (!string.IsNullOrEmpty(directory))
+                        Directory.CreateDirectory(directory);
+
+                    File.WriteAllText(output, "dump-ok");
+                }
+            }
+
+            return Task.FromResult(ProcessResult.Completed(failed ? 1 : 0));
+        }
+
+        private static string? LastQuotedPath(string arguments)
+        {
+            var last = default(string);
+            var index = 0;
+            while (index < arguments.Length)
+            {
+                var start = arguments.IndexOf('"', index);
+                if (start < 0)
+                    break;
+
+                var end = arguments.IndexOf('"', start + 1);
+                if (end < 0)
+                    break;
+
+                last = arguments[(start + 1)..end];
+                index = end + 1;
+            }
+
+            return last;
+        }
     }
 
     private sealed class FixedTemplateProvider(DbCommandTemplate template) : IDbCommandTemplateProvider

@@ -108,7 +108,7 @@ No Linux, `CrontabDocument` marca a linha com `# CloudBackupPortable_ManagedTask
 `BackupOrchestrator` percorre as tarefas selecionadas em sequência. Para cada uma:
 
 1. `IBackupWorkspace` cria `temp/{id}_{instante}`.
-2. A `IBackupStrategy` do tipo prepara a origem. Arquivos devolvem um manifesto. Banco devolve o dump.
+2. A `IBackupStrategy` do tipo prepara a origem. Arquivos devolvem um manifesto. Banco devolve o dump. Se um banco da tarefa falha e outro conclui, o aviso fica no log e no resultado, e os dumps concluídos seguem. Nenhum dump gerado faz a tarefa falhar.
 3. Arquivos são sempre compactados. O dump só é compactado quando `CompressToZip` está ligado.
 4. `GoogleDriveStorageService` envia o arquivo em upload resumível. Só depois da confirmação a cópia local sai, se `KeepLocalCopy` for falso, e a retenção roda. Erro de retenção vira aviso.
 5. O `finally` apaga a pasta temp, também em erro e cancelamento.

@@ -38,6 +38,7 @@ function Publish-Portable {
     Get-ChildItem $Output -Filter *.pdb -Recurse -File -ErrorAction SilentlyContinue | Remove-Item -Force
     Copy-Item (Join-Path $Root "samples\db_commands.example.json") (Join-Path $Output "db_commands.json") -Force
     Copy-Item (Join-Path $Root "packaging\README-PORTABLE.txt") (Join-Path $Output "README-PORTABLE.txt") -Force
+    Copy-Item (Join-Path $Root "docs\chaves-json.md") (Join-Path $Output "chaves-json.md") -Force
 }
 
 function Get-OrCreateCodeSigningCertificate {

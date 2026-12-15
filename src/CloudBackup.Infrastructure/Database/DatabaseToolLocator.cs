@@ -178,8 +178,12 @@ public static class DatabaseToolLocator
     private static Version VersionOf(string binDirectory)
     {
         var parent = Directory.GetParent(binDirectory)?.Name ?? string.Empty;
-        var digits = new string(parent.TakeWhile(character => char.IsDigit(character) || character == '.').ToArray());
-        return Version.TryParse(digits, out var version) ? version : new Version(0, 0);
+        var digits = new string(parent.TakeWhile(character => char.IsDigit(character) || character == '.').ToArray()).Trim('.');
+        if (Version.TryParse(digits, out var version))
+            return version;
+
+        // TryParse recusa um número só. A pasta "16" é a versão 16.0.
+        return int.TryParse(digits, out var major) ? new Version(major, 0) : new Version(0, 0);
     }
 }
 

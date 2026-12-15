@@ -105,7 +105,7 @@ public sealed class BackupOrchestrator(
                 .ConfigureAwait(false);
 
             var prepared = await strategy.PrepareSourceArtifactAsync(job, working, cancellationToken).ConfigureAwait(false);
-            var finalPath = await PublishArtifactAsync(job, prepared, stamp, cancellationToken).ConfigureAwait(false);
+            var finalPath = await PublishArtifactAsync(job, prepared.Path, stamp, cancellationToken).ConfigureAwait(false);
             var size = new FileInfo(finalPath).Length;
             if (size <= 0)
                 throw new Domain.Exceptions.BackupExecutionException($"O artefato final ficou vazio: {finalPath}");
@@ -119,7 +119,7 @@ public sealed class BackupOrchestrator(
                     $"Tarefa '{job.Name}' concluída. Artefato: {finalPath}. Tamanho: {size.ToString(CultureInfo.InvariantCulture)} bytes. Duração: {started.Elapsed}.",
                     cancellationToken)
                 .ConfigureAwait(false);
-            return BackupArtifactResult.Ok(job.Id, job.Name, finalPath, size, started.Elapsed);
+            return BackupArtifactResult.Ok(job.Id, job.Name, finalPath, size, started.Elapsed, prepared.Warning);
         }
         catch (OperationCanceledException)
         {
@@ -321,6 +321,11 @@ public sealed class BackupOrchestrator(
             {
                 builder.Append(" → ");
                 builder.Append(artifact.FinalFilePath);
+                if (!string.IsNullOrWhiteSpace(artifact.Warning))
+                {
+                    builder.Append(". ");
+                    builder.Append(artifact.Warning);
+                }
             }
             else
             {

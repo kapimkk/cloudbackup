@@ -17,7 +17,7 @@ public sealed class FilesBackupStrategy(ILoggerService logger) : IBackupStrategy
     public BackupJobType SupportedType => BackupJobType.FilesAndFolders;
 
     /// <inheritdoc />
-    public async Task<string> PrepareSourceArtifactAsync(
+    public async Task<PreparedArtifact> PrepareSourceArtifactAsync(
         BackupJob job,
         string workingDirectory,
         CancellationToken cancellationToken = default)
@@ -49,6 +49,6 @@ public sealed class FilesBackupStrategy(ILoggerService logger) : IBackupStrategy
                 $"Tarefa '{job.Name}': {resolved.Count.ToString(CultureInfo.InvariantCulture)} caminho(s) de origem verificado(s).",
                 cancellationToken)
             .ConfigureAwait(false);
-        return manifest;
+        return PreparedArtifact.Ready(manifest);
     }
 }

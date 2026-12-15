@@ -1,3 +1,4 @@
+using CloudBackup.Domain.Backups;
 using CloudBackup.Domain.Configuration;
 using CloudBackup.Domain.Enums;
 
@@ -12,9 +13,9 @@ public interface IBackupStrategy
     BackupJobType SupportedType { get; }
 
     /// <summary>
-    /// Produz o artefato intermediário e devolve o caminho.
+    /// Produz o artefato intermediário.
     /// Para arquivos, o caminho é um manifesto com os caminhos de origem.
-    /// Para banco, o caminho é o arquivo de dump.
+    /// Para banco, o caminho é o arquivo de dump. Um aviso lista bancos que não entraram.
     /// </summary>
-    Task<string> PrepareSourceArtifactAsync(BackupJob job, string workingDirectory, CancellationToken cancellationToken = default);
+    Task<PreparedArtifact> PrepareSourceArtifactAsync(BackupJob job, string workingDirectory, CancellationToken cancellationToken = default);
 }
