@@ -12,3 +12,6 @@ TestResults/
 *.tmp
 tokens/
 credentials/
+certs/*.pfx
+certs/*.password.txt
+certs/*.pwd

@@ -10,6 +10,7 @@ public sealed record NavigationItem(string Title, string Caption, AppSection Sec
     {
         return
         [
+            new("Configurações", "Caminhos e PostgreSQL", AppSection.Settings),
             new("Tarefas", "Arquivos e bancos", AppSection.Jobs),
             new("Google Drive", "Destino e conta", AppSection.GoogleDrive),
             new("Agendamento", "Execução automática", AppSection.Schedule),

@@ -24,4 +24,7 @@ public interface IDbCommandTemplateProvider
     /// Devolve nulo quando a chave não existe.
     /// </summary>
     Task<DbCommandTemplate?> GetByEngineKeyAsync(string engineKey, CancellationToken cancellationToken = default);
+
+    /// <summary>Grava a lista de modelos, preservando a versão do esquema.</summary>
+    Task SaveAsync(IReadOnlyList<DbCommandTemplate> commands, CancellationToken cancellationToken = default);
 }

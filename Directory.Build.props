@@ -5,9 +5,16 @@
     <LangVersion>12.0</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <NeutralLanguage>pt-BR</NeutralLanguage>
-    <Product>CloudBackup Portable</Product>
-    <Version>0.1.0</Version>
-    <InformationalVersion>0.1.0-fase5</InformationalVersion>
+    <Product>CloudBackupPortable</Product>
+    <Company>CloudBackup Open Tools</Company>
+    <Authors>CloudBackup Engineering</Authors>
+    <Description>Automated Portable Cloud Backup Utility for Google Drive</Description>
+    <Copyright>Copyright (c) 2026</Copyright>
+    <Version>1.1.0</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
+    <InformationalVersion>1.1.0</InformationalVersion>
+    <Deterministic>true</Deterministic>
     <AccelerateBuildsInVisualStudio>true</AccelerateBuildsInVisualStudio>
   </PropertyGroup>
 </Project>

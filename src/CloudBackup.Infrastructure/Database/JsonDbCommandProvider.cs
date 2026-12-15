@@ -52,6 +52,32 @@ public sealed class JsonDbCommandProvider : IDbCommandTemplateProvider
     }
 
     /// <inheritdoc />
+    public async Task SaveAsync(IReadOnlyList<DbCommandTemplate> commands, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(commands);
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!File.Exists(_paths.DbCommandsFilePath))
+                await WriteDefaultAsync(cancellationToken).ConfigureAwait(false);
+
+            var catalog = await JsonFileStore.ReadAsync<DbCommandCatalog>(_paths.DbCommandsFilePath, cancellationToken)
+                .ConfigureAwait(false);
+            catalog.Normalize();
+            catalog.Commands = commands.Where(command => command is not null).ToList();
+            catalog.Normalize();
+            var errors = catalog.Validate();
+            if (errors.Count > 0)
+                throw new ConfigurationException(string.Join(Environment.NewLine, errors));
+
+            await JsonFileStore.WriteAtomicAsync(_paths.DbCommandsFilePath, catalog, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     public async Task<DbCommandTemplate?> GetByEngineKeyAsync(string engineKey, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(engineKey))

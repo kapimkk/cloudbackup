@@ -144,5 +144,8 @@ public sealed class DatabaseBackupStrategyTests : TempWorkspace
         public Task<DbCommandTemplate?> GetByEngineKeyAsync(string engineKey, CancellationToken cancellationToken = default)
             => Task.FromResult<DbCommandTemplate?>(
                 string.Equals(engineKey, template.EngineKey, StringComparison.OrdinalIgnoreCase) ? template : null);
+
+        public Task SaveAsync(IReadOnlyList<DbCommandTemplate> commands, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
     }
 }

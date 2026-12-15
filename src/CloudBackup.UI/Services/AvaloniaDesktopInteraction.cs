@@ -53,6 +53,25 @@ public sealed class AvaloniaDesktopInteraction : IDesktopInteraction
     }
 
     /// <inheritdoc />
+    public async Task<string?> PickProgramAsync()
+    {
+        var storage = RequireStorage();
+        var filters = new List<FilePickerFileType>();
+        if (OperatingSystem.IsWindows())
+            filters.Add(new FilePickerFileType("Programa") { Patterns = ["*.exe"] });
+
+        filters.Add(new FilePickerFileType("Todos os arquivos") { Patterns = ["*"] });
+        var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Escolher programa",
+            AllowMultiple = false,
+            FileTypeFilter = filters
+        });
+
+        return LocalPaths(files).FirstOrDefault();
+    }
+
+    /// <inheritdoc />
     public void OpenFolder(string path)
     {
         if (string.IsNullOrWhiteSpace(path))

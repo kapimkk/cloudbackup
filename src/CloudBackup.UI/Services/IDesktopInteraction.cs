@@ -14,6 +14,9 @@ public interface IDesktopInteraction
     /// <summary>Escolhe um JSON de credenciais. Nulo se o operador cancelar.</summary>
     Task<string?> PickJsonAsync();
 
+    /// <summary>Escolhe um programa. Nulo se o operador cancelar.</summary>
+    Task<string?> PickProgramAsync();
+
     /// <summary>Abre a pasta no Explorer ou no gerenciador do Linux.</summary>
     void OpenFolder(string path);
 }

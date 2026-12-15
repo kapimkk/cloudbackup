@@ -5,15 +5,18 @@ namespace CloudBackup.UI.ViewModels;
 /// </summary>
 public enum AppSection
 {
+    /// <summary>Caminhos e PostgreSQL local.</summary>
+    Settings = 0,
+
     /// <summary>Tarefas de backup.</summary>
-    Jobs = 0,
+    Jobs = 1,
 
     /// <summary>Google Drive.</summary>
-    GoogleDrive = 1,
+    GoogleDrive = 2,
 
     /// <summary>Agendamento do sistema.</summary>
-    Schedule = 2,
+    Schedule = 3,
 
     /// <summary>Modelos de banco e log.</summary>
-    Logs = 3
+    Logs = 4
 }

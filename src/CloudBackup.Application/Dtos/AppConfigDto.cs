@@ -12,6 +12,9 @@ public sealed class AppConfigDto
     /// <summary>Agendamento.</summary>
     public ScheduleSettingsDto Schedule { get; set; } = new();
 
+    /// <summary>Caminhos e PostgreSQL local.</summary>
+    public WorkspaceSettingsDto Workspace { get; set; } = new();
+
     /// <summary>Tarefas.</summary>
     public List<BackupJobDto> BackupJobs { get; set; } = [];
 }

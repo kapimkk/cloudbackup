@@ -11,6 +11,7 @@ namespace CloudBackup.UI.ViewModels;
 /// </summary>
 public partial class MainWindowViewModel : ObservableObject
 {
+    private readonly SettingsViewModel _settings;
     private readonly JobsViewModel _jobs;
     private readonly CloudConfigViewModel _cloud;
     private readonly SchedulerViewModel _scheduler;
@@ -23,6 +24,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     /// <summary>Cria a casca com os quatro módulos.</summary>
     public MainWindowViewModel(
+        SettingsViewModel settings,
         JobsViewModel jobs,
         CloudConfigViewModel cloud,
         SchedulerViewModel scheduler,
@@ -33,6 +35,7 @@ public partial class MainWindowViewModel : ObservableObject
         StartupState startup,
         PortablePaths paths)
     {
+        _settings = settings;
         _jobs = jobs;
         _cloud = cloud;
         _scheduler = scheduler;
@@ -63,6 +66,9 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>Itens da barra lateral.</summary>
     public IReadOnlyList<NavigationItem> Sections { get; }
 
+    /// <summary>Módulo de configurações.</summary>
+    public SettingsViewModel Settings => _settings;
+
     /// <summary>Módulo de tarefas.</summary>
     public JobsViewModel Jobs => _jobs;
 
@@ -90,13 +96,16 @@ public partial class MainWindowViewModel : ObservableObject
 
     /// <summary>Seção atual.</summary>
     [ObservableProperty]
-    private AppSection _selectedSection = AppSection.Jobs;
+    private AppSection _selectedSection = AppSection.Settings;
 
     /// <summary>Quantidade de tarefas na memória.</summary>
     public int JobCount => _jobs.JobCount;
 
     /// <summary>Quantidade de tarefas habilitadas na memória.</summary>
     public int EnabledJobCount => _jobs.EnabledJobCount;
+
+    /// <summary>Configurações visíveis.</summary>
+    public bool IsSettingsSelected => SelectedSection == AppSection.Settings;
 
     /// <summary>Tarefas visíveis.</summary>
     public bool IsJobsSelected => SelectedSection == AppSection.Jobs;
@@ -118,6 +127,7 @@ public partial class MainWindowViewModel : ObservableObject
             _activity.Error(_startup.PortableStorageError);
 
         await _catalog.ReloadAsync();
+        await _settings.LoadAsync();
         await _jobs.LoadAsync();
         await _cloud.LoadAsync();
         await _scheduler.LoadAsync();
@@ -154,6 +164,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     partial void OnSelectedSectionChanged(AppSection value)
     {
+        OnPropertyChanged(nameof(IsSettingsSelected));
         OnPropertyChanged(nameof(IsJobsSelected));
         OnPropertyChanged(nameof(IsCloudSelected));
         OnPropertyChanged(nameof(IsScheduleSelected));

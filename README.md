@@ -57,7 +57,7 @@ As portas ficam no Domain: configuração, log, orquestração, estratégia de b
 
 ## Como executar
 
-A compilação gera `src/CloudBackup.UI/bin/<Debug|Release>/net8.0/CloudBackup.exe` no Windows. Em `dotnet run` e nessa pasta de build, os JSON e os logs nascem ao lado do executável. Na publicação de arquivo único, a raiz continua sendo a pasta do `CloudBackup.exe`, mesmo que as bibliotecas nativas sejam extraídas em um diretório temporário.
+A compilação gera `src/CloudBackup.UI/bin/<Debug|Release>/net8.0/CloudBackup.UI.exe` no Windows. Em `dotnet run` e nessa pasta de build, os JSON e os logs nascem ao lado do executável. Na pasta publicada, as bibliotecas nativas ficam ao lado de `CloudBackup.UI.exe`. Nada é descompactado em uma pasta temporária na inicialização.
 
 ### Interface
 
@@ -65,9 +65,9 @@ A compilação gera `src/CloudBackup.UI/bin/<Debug|Release>/net8.0/CloudBackup.e
 dotnet run --project src/CloudBackup.UI
 ```
 
-Ou dê um duplo clique em `CloudBackup.exe`.
+Ou dê um duplo clique em `CloudBackup.UI.exe`.
 
-O duplo clique abre só a janela. A barra superior mostra o estado e o botão **Executar backups habilitados agora**, que grava as tarefas da tela e roda o mesmo fluxo do `--run` sem travar a janela. A barra de progresso fica indeterminada enquanto a execução anda, e a última linha do log aparece no status.
+O duplo clique abre só a janela, na aba **Configurações**. Ali ficam a pasta do aplicativo, o JSON de credenciais, o ID da pasta do Drive, os caminhos de `pg_dump`, `psql`, `mysqldump` e `mysql`, e o PostgreSQL local. Salvar grava o `config.json`, aplica host, porta, usuário e senha nas tarefas PostgreSQL e atualiza o programa usado nos comandos. A barra superior mostra o estado e o botão **Executar backups habilitados agora**, que grava as tarefas da tela e roda o mesmo fluxo do `--run` sem travar a janela. A barra de progresso fica indeterminada enquanto a execução anda, e a última linha do log aparece no status.
 
 - **Tarefas:** lista com tipo, interruptor e **Executar**. O formulário troca entre arquivos e banco. Pastas e arquivos entram pelo seletor do sistema. O banco usa os motores de `db_commands.json`, lista os bancos do servidor e aceita vários de uma vez, ou todos os que existirem na hora do backup. A prévia do comando mascara a senha. **Salvar tarefas** grava só essa seção.
 - **Google Drive:** conta de serviço ou OAuth, com texto de ajuda. **Escolher JSON** pode copiar a chave para `credentials/` e guardar o caminho relativo. Um link de pasta do Drive é reduzido ao ID. **Testar conexão** e **Autorizar OAuth no navegador** usam o que já está gravado.
@@ -77,9 +77,9 @@ O duplo clique abre só a janela. A barra superior mostra o estado e o botão **
 ### Linha de comando
 
 ```powershell
-CloudBackup.exe --help
-CloudBackup.exe --run
-CloudBackup.exe --run --job 00000000-0000-0000-0000-000000000001
+CloudBackup.UI.exe --help
+CloudBackup.UI.exe --run
+CloudBackup.UI.exe --run --job 00000000-0000-0000-0000-000000000001
 ```
 
 | Situação | Código |
@@ -97,7 +97,7 @@ O projeto da interface é `WinExe`. No duplo clique não fica um console atrás 
 
 No `--run`, o processo anexa o console do programa que o chamou (`AttachConsole`). Se não houver console, abre um. No Linux não existe esse subsistema: o terminal já recebe a saída.
 
-`dotnet run` ainda mostra um console, porque quem está na frente é o host do SDK, que é um programa de console. Isso não acontece com o `CloudBackup.exe` publicado ou compilado.
+`dotnet run` ainda mostra um console, porque quem está na frente é o host do SDK, que é um programa de console. Isso não acontece com o `CloudBackup.UI.exe` publicado ou compilado.
 
 Foi verificado no executável Release: `--help` e `--run` escreveram no console do PowerShell, `--run` saiu com código 0 e `--run --job nao-existe` saiu com código 1.
 
@@ -118,14 +118,9 @@ Tudo fica em `AppContext.BaseDirectory`:
 
 Nada é gravado em AppData, ProgramData ou `/etc`.
 
-`PublishSingleFile` fica desligado. Numa publicação de arquivo único, `AppContext.BaseDirectory` passa a ser a pasta temporária de extração, e a configuração deixaria de ficar ao lado do executável.
+A publicação autocontida junta o código gerenciado num executável e deixa as bibliotecas nativas na mesma pasta. A extração dessas bibliotecas para `%TEMP%` fica desligada, e o arquivo único não é compactado.
 
-Publicação autocontida, ainda sem arquivo único:
-
-```powershell
-dotnet publish src/CloudBackup.UI -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o artifacts/win-x64
-dotnet publish src/CloudBackup.UI -c Release -r linux-x64 --self-contained true -p:PublishSingleFile=false -o artifacts/linux-x64
-```
+O comando suportado é `.\publish-portable.ps1` (ou `./publish-portable.sh`). Ele publica `win-x64` e `linux-x64` sem extração nativa e sem compactar o arquivo único.
 
 ## config.json
 
@@ -199,7 +194,7 @@ Na tela do Google Drive, **Testar conexão** confere a credencial e a pasta de d
 
 ## Agendamento no sistema
 
-O botão de configurar usa o executável atual. Se o processo é o `CloudBackup.exe` (ou o binário no Linux), a tarefa chama esse arquivo com `--run`. Se a aplicação está em `dotnet run`, a tarefa chama `dotnet` com a DLL e `--run`. Caminhos com espaço ficam entre aspas.
+O botão de configurar usa o executável atual. Se o processo é o `CloudBackup.UI.exe` (ou o binário no Linux), a tarefa chama esse arquivo com `--run`. Se a aplicação está em `dotnet run`, a tarefa chama `dotnet` com a DLL e `--run`. Caminhos com espaço ficam entre aspas.
 
 A pasta de trabalho da tarefa é a pasta do executável. A aplicação lê `config.json` nessa mesma raiz portátil, então o backup não depende da pasta em que o sistema iniciou o processo.
 
@@ -213,7 +208,7 @@ Diário vira `mm HH * * *`. Semanal vira `mm HH * *` seguido dos dias, com domin
 
 ## Pasta portátil publicada
 
-Os scripts na raiz geram as duas pastas, autocontidas e em arquivo único:
+Os scripts na raiz geram as duas pastas autocontidas. No Windows o script também assina `CloudBackup.UI.exe`, grava `SHA256SUMS.txt` e deixa `trust-this-pc.bat` para conferir o arquivo e confiar no certificado neste usuário:
 
 ```powershell
 .\publish-portable.ps1

@@ -120,7 +120,7 @@
                   <Button Content="Marcar todos" Command="{Binding SelectAllDatabasesCommand}"/>
                   <Button Content="Desmarcar todos" Command="{Binding UnselectAllDatabasesCommand}"/>
                 </StackPanel>
-                <Border BorderBrush="#2A3442" BorderThickness="1" CornerRadius="8" Padding="8" MaxHeight="180"
+                <Border BorderBrush="#333333" BorderThickness="1" CornerRadius="8" Padding="8" MaxHeight="180"
                         IsEnabled="{Binding SelectedJob.CanSelectDatabases}"
                         Opacity="{Binding SelectedJob.DatabaseListOpacity}">
                   <ScrollViewer HorizontalScrollBarVisibility="Disabled">

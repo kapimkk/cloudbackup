@@ -20,4 +20,7 @@ internal sealed class InMemoryTemplateProvider : IDbCommandTemplateProvider
             string.Equals(template.EngineKey, engineKey, StringComparison.OrdinalIgnoreCase));
         return Task.FromResult(match);
     }
+
+    public Task SaveAsync(IReadOnlyList<DbCommandTemplate> commands, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
 }

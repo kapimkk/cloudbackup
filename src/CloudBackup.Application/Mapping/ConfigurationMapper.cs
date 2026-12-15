@@ -19,6 +19,7 @@ public static class ConfigurationMapper
             SchemaVersion = config.SchemaVersion,
             GoogleDrive = ToDto(config.GoogleDrive ?? new GoogleDriveSettings()),
             Schedule = ToDto(config.Schedule ?? new ScheduleSettings()),
+            Workspace = ToDto(config.Workspace ?? new WorkspaceSettings()),
             BackupJobs = (config.BackupJobs ?? []).Select(ToDto).ToList()
         };
     }
@@ -33,6 +34,7 @@ public static class ConfigurationMapper
             SchemaVersion = dto.SchemaVersion,
             GoogleDrive = ToDomain(dto.GoogleDrive ?? new GoogleDriveSettingsDto()),
             Schedule = ToDomain(dto.Schedule ?? new ScheduleSettingsDto()),
+            Workspace = ToDomain(dto.Workspace ?? new WorkspaceSettingsDto()),
             BackupJobs = (dto.BackupJobs ?? []).Select(ToDomain).ToList()
         };
 
@@ -120,6 +122,36 @@ public static class ConfigurationMapper
             Username = database.Username,
             Password = database.Password,
             ExtraArgs = database.ExtraArgs
+        };
+    }
+
+    private static WorkspaceSettingsDto ToDto(WorkspaceSettings settings)
+    {
+        return new WorkspaceSettingsDto
+        {
+            PgDumpPath = settings.PgDumpPath,
+            PsqlPath = settings.PsqlPath,
+            MySqlDumpPath = settings.MySqlDumpPath,
+            MySqlPath = settings.MySqlPath,
+            PostgresHost = settings.PostgresHost,
+            PostgresPort = settings.PostgresPort,
+            PostgresUsername = settings.PostgresUsername,
+            PostgresPassword = settings.PostgresPassword
+        };
+    }
+
+    private static WorkspaceSettings ToDomain(WorkspaceSettingsDto dto)
+    {
+        return new WorkspaceSettings
+        {
+            PgDumpPath = dto.PgDumpPath?.Trim() ?? string.Empty,
+            PsqlPath = dto.PsqlPath?.Trim() ?? string.Empty,
+            MySqlDumpPath = dto.MySqlDumpPath?.Trim() ?? string.Empty,
+            MySqlPath = dto.MySqlPath?.Trim() ?? string.Empty,
+            PostgresHost = dto.PostgresHost?.Trim() ?? string.Empty,
+            PostgresPort = dto.PostgresPort,
+            PostgresUsername = dto.PostgresUsername?.Trim() ?? string.Empty,
+            PostgresPassword = dto.PostgresPassword ?? string.Empty
         };
     }
 

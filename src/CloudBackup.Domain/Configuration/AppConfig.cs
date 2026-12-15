@@ -19,6 +19,9 @@ public sealed class AppConfig
     /// <summary>Agendamento desejado.</summary>
     public ScheduleSettings Schedule { get; set; } = new();
 
+    /// <summary>Caminhos dos programas e o PostgreSQL local.</summary>
+    public WorkspaceSettings Workspace { get; set; } = new();
+
     /// <summary>Tarefas de backup.</summary>
     public List<BackupJob> BackupJobs { get; set; } = [];
 
@@ -47,6 +50,7 @@ public sealed class AppConfig
                 CustomCronExpression = string.Empty,
                 CronOrTimeExpression = "02:00"
             },
+            Workspace = new WorkspaceSettings(),
             BackupJobs =
             [
                 new BackupJob
@@ -99,6 +103,9 @@ public sealed class AppConfig
 
         Schedule ??= new ScheduleSettings();
         Schedule.Normalize();
+
+        Workspace ??= new WorkspaceSettings();
+        Workspace.Normalize();
 
         BackupJobs = BackupJobs?.Where(job => job is not null).ToList() ?? [];
 

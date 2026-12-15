@@ -13,7 +13,7 @@ public sealed record PortableLaunchCommand(string FileName, IReadOnlyList<string
     {
         var applicationName = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name;
         if (string.IsNullOrWhiteSpace(applicationName) || applicationName.Equals("testhost", StringComparison.OrdinalIgnoreCase))
-            applicationName = "CloudBackup";
+            applicationName = "CloudBackup.UI";
 
         return Resolve(Environment.ProcessPath, AppContext.BaseDirectory, applicationName);
     }

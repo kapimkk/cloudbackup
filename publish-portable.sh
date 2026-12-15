@@ -13,7 +13,10 @@ publish_portable() {
         -r "$runtime" \
         --self-contained true \
         -p:PublishSingleFile=true \
-        -p:IncludeNativeLibrariesForSelfExtract=true \
+        -p:IncludeNativeLibrariesForSelfExtract=false \
+        -p:EnableCompressionInSingleFile=false \
+        -p:IncludeAllContentForSelfExtract=false \
+        -p:Deterministic=true \
         -p:DebugType=None \
         -p:DebugSymbols=false \
         -o "$output"
