@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "googleDrive": {
+    "authType": "ServiceAccount",
+    "credentialsFilePath": "",
+    "targetFolderId": ""
+  },
+  "schedule": {
+    "enabled": false,
+    "frequency": "Daily",
+    "timeOfDay": "02:00",
+    "daysOfWeek": [ "Monday" ],
+    "intervalHours": 6,
+    "customCronExpression": "",
+    "cronOrTimeExpression": "02:00"
+  },
+  "backupJobs": [
+    {
+      "id": "00000000-0000-0000-0000-000000000001",
+      "name": "Exemplo - arquivos locais",
+      "isEnabled": false,
+      "type": "FilesAndFolders",
+      "sourcePaths": [],
+      "databaseConfig": null,
+      "compressToZip": true,
+      "retentionCount": 7,
+      "keepLocalCopy": false
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "name": "Exemplo - PostgreSQL",
+      "isEnabled": false,
+      "type": "Database",
+      "sourcePaths": [],
+      "databaseConfig": {
+        "engineKey": "postgres",
+        "host": "localhost",
+        "port": 5432,
+        "databaseName": "exemplo",
+        "backupAllDatabases": false,
+        "selectedDatabases": [ "exemplo" ],
+        "username": "usuario",
+        "password": "",
+        "extraArgs": ""
+      },
+      "compressToZip": true,
+      "retentionCount": 14,
+      "keepLocalCopy": false
+    }
+  ]
+}

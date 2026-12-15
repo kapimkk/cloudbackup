@@ -1,0 +1,107 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:CloudBackup.UI.ViewModels"
+        xmlns:views="using:CloudBackup.UI.Views"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        d:DesignWidth="1180"
+        d:DesignHeight="760"
+        x:Class="CloudBackup.UI.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="CloudBackup Portable"
+        Width="1180"
+        Height="780"
+        MinWidth="1040"
+        MinHeight="680"
+        WindowStartupLocation="CenterScreen"
+        Background="#0E1116"
+        Foreground="#F4F7FB">
+
+  <Grid ColumnDefinitions="248,*">
+    <Border Grid.Column="0" Background="#12171E" Padding="18,22">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,22">
+          <Border Width="44" Height="44" CornerRadius="12" Background="#143028" HorizontalAlignment="Left">
+            <TextBlock Text="CB"
+                       Foreground="#3DDC97"
+                       FontWeight="Bold"
+                       FontSize="16"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"/>
+          </Border>
+          <TextBlock Text="CloudBackup" FontSize="22" FontWeight="SemiBold"/>
+          <TextBlock Text="Portable" Classes="muted"/>
+        </StackPanel>
+
+        <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,18,0,0">
+          <TextBlock Text="{Binding AppVersion, StringFormat='Versão {0}'}" Classes="muted"/>
+          <TextBlock Text="{Binding PortableRoot}" TextWrapping="Wrap" Classes="mono"/>
+        </StackPanel>
+
+        <ListBox Classes="nav"
+                 ItemsSource="{Binding Sections}"
+                 SelectedItem="{Binding SelectedNavigation, Mode=TwoWay}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:NavigationItem">
+              <StackPanel Spacing="2">
+                <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                <TextBlock Text="{Binding Caption}" Classes="muted"/>
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Border>
+
+    <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*">
+      <ProgressBar Classes="status"
+                   IsIndeterminate="True"
+                   IsVisible="{Binding Activity.IsRunning}"/>
+
+      <Grid Grid.Row="1" Margin="28,18,28,0" ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="8">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <TextBlock Classes="section-title" Text="{Binding SelectedNavigation.Title}" VerticalAlignment="Center"/>
+            <Border Classes="badge" VerticalAlignment="Center">
+              <TextBlock Text="{Binding EnabledJobCount, StringFormat='{}{0} habilitadas'}"/>
+            </Border>
+          </StackPanel>
+          <TextBlock Classes="muted" Text="{Binding SelectedNavigation.Caption}"/>
+          <Border Classes="banner success" IsVisible="{Binding Activity.IsSuccess}">
+            <TextBlock Text="{Binding Activity.Message}" TextWrapping="Wrap"/>
+          </Border>
+          <Border Classes="banner danger" IsVisible="{Binding Activity.IsError}">
+            <TextBlock Text="{Binding Activity.Message}" TextWrapping="Wrap"/>
+          </Border>
+          <TextBlock Classes="muted"
+                     Text="{Binding Activity.Message}"
+                     TextWrapping="Wrap"
+                     IsVisible="{Binding Activity.ShowStatusLine}"/>
+        </StackPanel>
+        <Button Grid.Column="1"
+                Classes="primary"
+                VerticalAlignment="Top"
+                Content="Executar backups habilitados agora"
+                Command="{Binding RunAllCommand}"
+                ToolTip.Tip="Run All Enabled Backups Now"/>
+      </Grid>
+
+      <Panel Grid.Row="2" Margin="28,16,28,18">
+        <Panel IsVisible="{Binding IsJobsSelected}">
+          <views:JobsView DataContext="{Binding Jobs}"/>
+        </Panel>
+        <Panel IsVisible="{Binding IsCloudSelected}">
+          <views:CloudConfigView DataContext="{Binding Cloud}"/>
+        </Panel>
+        <Panel IsVisible="{Binding IsScheduleSelected}">
+          <views:SchedulerView DataContext="{Binding Scheduler}"/>
+        </Panel>
+        <Panel IsVisible="{Binding IsLogsSelected}">
+          <views:LogsView DataContext="{Binding Logs}"/>
+        </Panel>
+      </Panel>
+    </Grid>
+  </Grid>
+</Window>

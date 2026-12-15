@@ -1,0 +1,227 @@
+using System.Text;
+using System.Xml;
+using CloudBackup.Domain.Abstractions;
+using CloudBackup.Domain.Configuration;
+using CloudBackup.Domain.Exceptions;
+using CloudBackup.Domain.Processes;
+using CloudBackup.Domain.Scheduling;
+using CloudBackup.Infrastructure.Portability;
+
+namespace CloudBackup.Infrastructure.Scheduling;
+
+/// <summary>
+/// Registra a tarefa no Agendador do Windows com schtasks e um XML, sem pedir elevação.
+/// </summary>
+public sealed class WindowsTaskSchedulerService(IProcessRunner processRunner, PortablePaths paths, ILoggerService logger) : ITaskSchedulerService
+{
+    /// <summary>Nome fixo da tarefa, dentro da pasta CloudBackupPortable.</summary>
+    public const string TaskName = @"\CloudBackupPortable\AutoBackup";
+
+    private static readonly Encoding SchtasksXmlEncoding = new UnicodeEncoding(bigEndian: false, byteOrderMark: true);
+
+    /// <inheritdoc />
+    public async Task<ScheduleStatusInfo> GetStatusAsync(CancellationToken cancellationToken = default)
+    {
+        var probe = await RunSchtasksAsync(["/Query", "/TN", TaskName], Encoding.Default, cancellationToken)
+            .ConfigureAwait(false);
+        EnsureResponded(probe, "consultar");
+        if (IsAccessDenied(probe))
+            throw AccessDenied();
+
+        if (probe.ExitCode != 0)
+        {
+            return ScheduleStatusInfo.NotRegistered(
+                ScheduleStatusInfo.WindowsPlatform,
+                "Nenhum agendamento do CloudBackup está registrado para este usuário.");
+        }
+
+        var result = await RunSchtasksAsync(
+                ["/Query", "/TN", TaskName, "/XML"],
+                SchtasksXmlEncoding,
+                cancellationToken,
+                Encoding.Default)
+            .ConfigureAwait(false);
+        EnsureResponded(result, "consultar");
+        if (IsAccessDenied(result))
+            throw AccessDenied();
+
+        WindowsScheduledTaskXml.ScheduledCommand registered;
+        try
+        {
+            registered = WindowsScheduledTaskXml.ReadExecution(result.StandardOutput);
+        }
+        catch (System.Xml.XmlException)
+        {
+            registered = new WindowsScheduledTaskXml.ScheduledCommand(null, null);
+        }
+
+        if (registered.FileName is null)
+        {
+            return new ScheduleStatusInfo(
+                true,
+                ScheduleStatusInfo.WindowsPlatform,
+                null,
+                false,
+                "A tarefa existe, mas o executável registrado não pôde ser lido.");
+        }
+
+        var launch = PortableLaunchCommand.Resolve();
+        var mismatch = !launch.Matches(registered.FileName, registered.Arguments);
+        var summary = mismatch
+            ? "O agendador aponta para outro executável. A pasta portátil foi movida. Configure o agendamento de novo."
+            : "Agendamento registrado no Agendador de Tarefas do Windows.";
+
+        return new ScheduleStatusInfo(true, ScheduleStatusInfo.WindowsPlatform, registered.FileName, mismatch, summary);
+    }
+
+    /// <inheritdoc />
+    public async Task RegisterOrUpdateScheduleAsync(ScheduleSettings settings, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        settings.Normalize();
+        var errors = settings.Validate();
+        if (errors.Count > 0)
+            throw new BackupExecutionException(string.Join(Environment.NewLine, errors));
+
+        var launch = PortableLaunchCommand.Resolve();
+        Directory.CreateDirectory(paths.LogsDirectory);
+        var xmlPath = Path.Combine(paths.TempDirectory, "schedule-task.xml");
+        Directory.CreateDirectory(paths.TempDirectory);
+        var document = WindowsScheduledTaskXml.Create(settings, launch, CurrentUser());
+        var writerSettings = new XmlWriterSettings
+        {
+            Encoding = SchtasksXmlEncoding,
+            Indent = true,
+            OmitXmlDeclaration = false,
+            Async = true
+        };
+
+        await using (var stream = new FileStream(xmlPath, FileMode.Create, FileAccess.Write, FileShare.None))
+        await using (var writer = XmlWriter.Create(stream, writerSettings))
+        {
+            document.Save(writer);
+        }
+
+        try
+        {
+            var result = await RunSchtasksAsync(
+                    ["/Create", "/TN", TaskName, "/XML", xmlPath, "/F"],
+                    Encoding.Default,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            EnsureResponded(result, "registrar");
+            if (IsAccessDenied(result))
+                throw AccessDenied();
+
+            if (result.ExitCode != 0)
+            {
+                throw new BackupExecutionException(
+                    "O schtasks não registrou o agendamento. " + FirstLine(result.StandardError, result.StandardOutput));
+            }
+        }
+        finally
+        {
+            TryDelete(xmlPath);
+        }
+
+        await logger.LogInformationAsync(
+                "Agendamento do Windows atualizado para " + launch.FileName + " --run.",
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task UnregisterScheduleAsync(CancellationToken cancellationToken = default)
+    {
+        var result = await RunSchtasksAsync(["/Delete", "/TN", TaskName, "/F"], Encoding.Default, cancellationToken)
+            .ConfigureAwait(false);
+        EnsureResponded(result, "remover");
+        if (IsAccessDenied(result))
+            throw AccessDenied();
+
+        if (result.ExitCode != 0 && !LooksMissing(result))
+        {
+            throw new BackupExecutionException(
+                "O schtasks não removeu o agendamento. " + FirstLine(result.StandardError, result.StandardOutput));
+        }
+
+        await logger.LogInformationAsync("Agendamento do Windows removido.", cancellationToken).ConfigureAwait(false);
+    }
+
+    private Task<ProcessResult> RunSchtasksAsync(
+        IReadOnlyList<string> arguments,
+        Encoding standardOutputEncoding,
+        CancellationToken cancellationToken,
+        Encoding? standardErrorEncoding = null)
+    {
+        return processRunner.RunAsync(new ProcessExecution
+        {
+            FileName = "schtasks.exe",
+            ArgumentList = arguments,
+            StandardOutputEncoding = standardOutputEncoding,
+            StandardErrorEncoding = standardErrorEncoding ?? standardOutputEncoding,
+            LogCapturedOutput = false,
+            Timeout = TimeSpan.FromSeconds(30)
+        }, cancellationToken);
+    }
+
+    private static string CurrentUser()
+    {
+        var domain = Environment.UserDomainName;
+        var name = Environment.UserName;
+        if (string.IsNullOrWhiteSpace(name))
+            throw new BackupExecutionException("Não foi possível identificar o usuário atual para o agendamento.");
+
+        if (string.IsNullOrWhiteSpace(domain) || domain.Equals(name, StringComparison.OrdinalIgnoreCase))
+            return name;
+
+        return domain + "\\" + name;
+    }
+
+    private static void EnsureResponded(ProcessResult result, string action)
+    {
+        if (result.TimedOut)
+            throw new BackupExecutionException($"O schtasks não respondeu a tempo ao {action} o agendamento.");
+    }
+
+    private static bool IsAccessDenied(ProcessResult result)
+    {
+        var text = result.StandardError + "\n" + result.StandardOutput;
+        return text.Contains("Access is denied", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("Acesso negado", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("0x80070005", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool LooksMissing(ProcessResult result)
+    {
+        var text = result.StandardError + "\n" + result.StandardOutput;
+        return text.Contains("cannot find", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("não pode encontrar", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("não existe", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static BackupExecutionException AccessDenied()
+    {
+        return new BackupExecutionException(
+            "O Agendador de Tarefas recusou o registro para este usuário. Use a mesma conta que deve executar o backup. Uma tarefa pessoal não precisa de administrador, mas a política do computador pode bloquear o schtasks.");
+    }
+
+    private static string FirstLine(string error, string output)
+    {
+        var text = string.IsNullOrWhiteSpace(error) ? output : error;
+        var line = text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        return string.IsNullOrWhiteSpace(line) ? "Sem detalhe do schtasks." : line.Trim();
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+}

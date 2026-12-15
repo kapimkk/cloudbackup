@@ -1,0 +1,124 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="CloudBackup.UI.App"
+             RequestedThemeVariant="Dark">
+  <Application.Styles>
+    <FluentTheme />
+
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Foreground" Value="#93A0B3"/>
+      <Setter Property="FontSize" Value="12"/>
+    </Style>
+
+    <Style Selector="TextBlock.section-title">
+      <Setter Property="FontSize" Value="28"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="#F4F7FB"/>
+    </Style>
+
+    <Style Selector="TextBlock.field-label">
+      <Setter Property="Foreground" Value="#9AA6B6"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Margin" Value="0,0,0,6"/>
+    </Style>
+
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="#171D26"/>
+      <Setter Property="BorderBrush" Value="#2A3442"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="Padding" Value="16"/>
+    </Style>
+
+    <Style Selector="Border.danger">
+      <Setter Property="Background" Value="#3A1D24"/>
+      <Setter Property="BorderBrush" Value="#6B3140"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="12"/>
+    </Style>
+
+    <Style Selector="Border.banner">
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="12,10"/>
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+
+    <Style Selector="Border.banner.warning">
+      <Setter Property="Background" Value="#3A2E14"/>
+      <Setter Property="BorderBrush" Value="#8A6A2F"/>
+    </Style>
+
+    <Style Selector="Border.banner.warning TextBlock">
+      <Setter Property="Foreground" Value="#F0B429"/>
+    </Style>
+
+    <Style Selector="Border.banner.success">
+      <Setter Property="Background" Value="#143028"/>
+      <Setter Property="BorderBrush" Value="#1F8A5B"/>
+    </Style>
+
+    <Style Selector="Border.banner.danger">
+      <Setter Property="Background" Value="#3A1D24"/>
+      <Setter Property="BorderBrush" Value="#6B3140"/>
+    </Style>
+
+    <Style Selector="Border.badge">
+      <Setter Property="Background" Value="#1B2430"/>
+      <Setter Property="CornerRadius" Value="999"/>
+      <Setter Property="Padding" Value="8,2"/>
+    </Style>
+
+    <Style Selector="Border.badge.on">
+      <Setter Property="Background" Value="#143028"/>
+    </Style>
+
+    <Style Selector="Border.badge TextBlock">
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="Foreground" Value="#C5D0DE"/>
+    </Style>
+
+    <Style Selector="ProgressBar.status">
+      <Setter Property="Height" Value="4"/>
+      <Setter Property="Foreground" Value="#3DDC97"/>
+      <Setter Property="Background" Value="#1B2430"/>
+    </Style>
+
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="#1F8A5B"/>
+      <Setter Property="Foreground" Value="#F4FFF9"/>
+      <Setter Property="Padding" Value="16,10"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+
+    <Style Selector="ListBox.nav">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+
+    <Style Selector="ListBox.nav ListBoxItem">
+      <Setter Property="Padding" Value="12,10"/>
+      <Setter Property="Margin" Value="0,2"/>
+      <Setter Property="CornerRadius" Value="8"/>
+    </Style>
+
+    <Style Selector="ListBox.nav ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#1B2430"/>
+    </Style>
+
+    <Style Selector="ListBox.nav ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="#143028"/>
+    </Style>
+
+    <Style Selector="TextBox.mono">
+      <Setter Property="FontFamily" Value="Consolas,Cascadia Mono,monospace"/>
+      <Setter Property="FontSize" Value="12"/>
+    </Style>
+
+    <Style Selector="TextBlock.mono">
+      <Setter Property="FontFamily" Value="Consolas,Cascadia Mono,monospace"/>
+      <Setter Property="FontSize" Value="12"/>
+    </Style>
+  </Application.Styles>
+</Application>

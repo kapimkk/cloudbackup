@@ -1,0 +1,83 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CloudBackup.UI.ViewModels"
+             x:Class="CloudBackup.UI.Views.SchedulerView"
+             x:DataType="vm:SchedulerViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <Border Classes="card" MaxWidth="720" HorizontalAlignment="Left">
+      <StackPanel Spacing="14">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="field-label" Text="Agendador detectado"/>
+          <TextBlock Text="{Binding PlatformName}" FontSize="18" FontWeight="SemiBold"/>
+          <TextBlock Classes="muted" Text="{Binding StatusSummary}" TextWrapping="Wrap"/>
+          <TextBlock Classes="muted"
+                     Text="{Binding RegisteredExecutableDisplay}"
+                     TextWrapping="Wrap"
+                     IsVisible="{Binding HasRegisteredExecutable}"/>
+        </StackPanel>
+
+        <Border Classes="banner warning" IsVisible="{Binding PathMismatchWarning}">
+          <StackPanel Spacing="10">
+            <TextBlock TextWrapping="Wrap"
+                       Text="A pasta portátil foi movida. O agendador ainda aponta para o executável antigo. Atualize o caminho para o backup voltar a rodar nesta pasta."/>
+            <Button Classes="primary"
+                    Content="Atualizar caminho no agendador"
+                    Command="{Binding UpdatePathCommand}"
+                    HorizontalAlignment="Left"
+                    ToolTip.Tip="Update Path in OS Scheduler"/>
+          </StackPanel>
+        </Border>
+
+        <CheckBox Content="Agendamento habilitado" IsChecked="{Binding ScheduleEnabled, Mode=TwoWay}"/>
+        <StackPanel Spacing="6">
+          <TextBlock Classes="field-label" Text="Frequência"/>
+          <ComboBox ItemsSource="{Binding Frequencies}"
+                    SelectedItem="{Binding SelectedFrequency, Mode=TwoWay}"
+                    HorizontalAlignment="Stretch"/>
+        </StackPanel>
+        <StackPanel Spacing="6" IsVisible="{Binding IsTimeSelected}">
+          <TextBlock Classes="field-label" Text="Horário (HH:mm)"/>
+          <TextBox Text="{Binding TimeOfDay, Mode=TwoWay}" Watermark="02:00" Width="120" HorizontalAlignment="Left"/>
+        </StackPanel>
+        <StackPanel Spacing="6" IsVisible="{Binding IsWeeklySelected}">
+          <TextBlock Classes="field-label" Text="Dias da semana"/>
+          <ItemsControl ItemsSource="{Binding WeekDays}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel/>
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:WeekDayOption">
+                <CheckBox Content="{Binding Label}"
+                          IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                          Margin="0,0,16,8"/>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+        <StackPanel Spacing="6" IsVisible="{Binding IsHourlySelected}">
+          <TextBlock Classes="field-label" Text="A cada quantas horas"/>
+          <NumericUpDown Minimum="1" Maximum="23" Increment="1" FormatString="0" Width="120" HorizontalAlignment="Left"
+                         Value="{Binding IntervalHours, Mode=TwoWay}"/>
+        </StackPanel>
+        <StackPanel Spacing="6" IsVisible="{Binding IsCustomCronSelected}">
+          <TextBlock Classes="field-label" Text="Expressão cron (cinco campos)"/>
+          <TextBox Text="{Binding CustomCronExpression, Mode=TwoWay}" Watermark="0 2 * * 1,5"/>
+        </StackPanel>
+        <TextBlock Classes="muted" Text="{Binding ScheduleSummary}" TextWrapping="Wrap"/>
+        <TextBlock Classes="muted" TextWrapping="Wrap"
+                   Text="No Windows a tarefa fica oculta, na sua conta, e dispara um backup perdido se o computador estava desligado. No Linux só a linha desta aplicação entra no crontab."/>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Classes="primary"
+                  Content="Configurar no agendador do sistema"
+                  Command="{Binding ConfigureCommand}"
+                  ToolTip.Tip="Configure / Update in Task Scheduler (or Crontab)"/>
+          <Button Content="Remover agendamento automático"
+                  Command="{Binding RemoveCommand}"
+                  ToolTip.Tip="Remove Automatic Schedule"/>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </ScrollViewer>
+</UserControl>

@@ -1,0 +1,57 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{372176A5-2A2F-4494-8E5E-3E29A36941E1}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CloudBackup.Domain", "src\CloudBackup.Domain\CloudBackup.Domain.csproj", "{F6F2BB46-DAF1-4B1C-828E-C8771A01C46A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CloudBackup.Application", "src\CloudBackup.Application\CloudBackup.Application.csproj", "{D72899B4-47CB-4A70-8126-66D656FC679B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CloudBackup.Infrastructure", "src\CloudBackup.Infrastructure\CloudBackup.Infrastructure.csproj", "{40229D4E-64B5-4D45-B2E8-71DEBD562331}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{85969229-6795-4D54-906E-FD41AF9CAA39}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CloudBackup.Tests", "tests\CloudBackup.Tests\CloudBackup.Tests.csproj", "{E9B398ED-6A8D-4080-880B-078F7675C349}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CloudBackup.UI", "src\CloudBackup.UI\CloudBackup.UI.csproj", "{F3F2B148-0E63-4000-BF1C-13693BEC6F96}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{F6F2BB46-DAF1-4B1C-828E-C8771A01C46A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F6F2BB46-DAF1-4B1C-828E-C8771A01C46A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F6F2BB46-DAF1-4B1C-828E-C8771A01C46A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F6F2BB46-DAF1-4B1C-828E-C8771A01C46A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D72899B4-47CB-4A70-8126-66D656FC679B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D72899B4-47CB-4A70-8126-66D656FC679B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D72899B4-47CB-4A70-8126-66D656FC679B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D72899B4-47CB-4A70-8126-66D656FC679B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{40229D4E-64B5-4D45-B2E8-71DEBD562331}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{40229D4E-64B5-4D45-B2E8-71DEBD562331}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{40229D4E-64B5-4D45-B2E8-71DEBD562331}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{40229D4E-64B5-4D45-B2E8-71DEBD562331}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E9B398ED-6A8D-4080-880B-078F7675C349}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E9B398ED-6A8D-4080-880B-078F7675C349}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E9B398ED-6A8D-4080-880B-078F7675C349}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E9B398ED-6A8D-4080-880B-078F7675C349}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F3F2B148-0E63-4000-BF1C-13693BEC6F96}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F3F2B148-0E63-4000-BF1C-13693BEC6F96}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F3F2B148-0E63-4000-BF1C-13693BEC6F96}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F3F2B148-0E63-4000-BF1C-13693BEC6F96}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{F6F2BB46-DAF1-4B1C-828E-C8771A01C46A} = {372176A5-2A2F-4494-8E5E-3E29A36941E1}
+		{D72899B4-47CB-4A70-8126-66D656FC679B} = {372176A5-2A2F-4494-8E5E-3E29A36941E1}
+		{40229D4E-64B5-4D45-B2E8-71DEBD562331} = {372176A5-2A2F-4494-8E5E-3E29A36941E1}
+		{E9B398ED-6A8D-4080-880B-078F7675C349} = {85969229-6795-4D54-906E-FD41AF9CAA39}
+		{F3F2B148-0E63-4000-BF1C-13693BEC6F96} = {372176A5-2A2F-4494-8E5E-3E29A36941E1}
+	EndGlobalSection
+EndGlobal

@@ -1,0 +1,230 @@
+# CloudBackup Portable
+
+Ferramenta de backup portátil para Windows e Linux. As cinco fases estão prontas: configuração ao lado do executável, backup local, envio ao Google Drive com retenção, agendamento no sistema e o painel escuro para operar tudo isso. Não há tela de login.
+
+## O que a Fase 1 entrega
+
+- Solução .NET 8 em quatro projetos, com dependências numa única direção.
+- Um executável (`CloudBackup`) com dois modos:
+  - sem argumentos, abre a janela Avalonia;
+  - `--run`, executa o orquestrador sem criar janela.
+- `config.json` e `db_commands.json` criados na primeira execução, se ainda não existirem.
+- Log diário em `logs/backup-YYYY-MM-DD.log` e a mesma linha em `logs/backup.log`.
+- Painel escuro com tarefas, Google Drive, agendamento e registros.
+- Orquestrador que registra `Headless backup triggered`, executa as tarefas selecionadas e encerra com código `0` ou `1`.
+
+## Requisitos
+
+- SDK do .NET 8. O `global.json` aceita qualquer SDK 8.0 a partir do 8.0.100. Esta solução foi compilada com o SDK **8.0.428**.
+- Windows ou Linux para executar. A interface usa Avalonia **11.3.23**.
+
+O Avalonia 12.2 exige um compilador mais novo do que o que acompanha o SDK 8. Por isso a Fase 1 fica no Avalonia 11.3, que compila e roda em .NET 8.
+
+Neste computador o host em `C:\Program Files\dotnet` não tem SDK. O SDK 8 usado no desenvolvimento está em `%LOCALAPPDATA%\Microsoft\dotnet`. Se `dotnet build` responder que não há SDK, coloque essa pasta no início do `PATH` da sessão:
+
+```powershell
+$env:PATH = "$env:LOCALAPPDATA\Microsoft\dotnet;" + $env:PATH
+dotnet build CloudBackupPortable.sln
+dotnet test CloudBackupPortable.sln
+```
+
+## Estrutura
+
+```text
+CloudBackupPortable.sln
+src/
+  CloudBackup.Domain/           entidades, enums e contratos, sem pacotes externos
+  CloudBackup.Application/      DTOs, casos de uso e o orquestrador
+  CloudBackup.Infrastructure/   JSON, log, ZIP, processo externo, Google Drive e agendador do sistema
+  CloudBackup.UI/               Avalonia, DI e o Main híbrido
+tests/
+  CloudBackup.Tests/            validação, JSON, log, CLI, orquestrador e agendador
+samples/                        exemplos de config.json e db_commands.json
+packaging/                      guia curto copiado para a pasta publicada
+docs/arquitetura.md
+```
+
+Regra de dependência:
+
+```text
+UI → Application, Infrastructure, Domain
+Infrastructure → Application, Domain
+Application → Domain
+Domain → nenhuma
+```
+
+As portas ficam no Domain: configuração, log, orquestração, estratégia de backup, compactação, processo externo, área de trabalho e o contrato de armazenamento remoto. Infrastructure referencia Application para manter essa regra explícita no grafo da solução.
+
+## Como executar
+
+A compilação gera `src/CloudBackup.UI/bin/<Debug|Release>/net8.0/CloudBackup.exe` no Windows. Em `dotnet run` e nessa pasta de build, os JSON e os logs nascem ao lado do executável. Na publicação de arquivo único, a raiz continua sendo a pasta do `CloudBackup.exe`, mesmo que as bibliotecas nativas sejam extraídas em um diretório temporário.
+
+### Interface
+
+```powershell
+dotnet run --project src/CloudBackup.UI
+```
+
+Ou dê um duplo clique em `CloudBackup.exe`.
+
+O duplo clique abre só a janela. A barra superior mostra o estado e o botão **Executar backups habilitados agora**, que grava as tarefas da tela e roda o mesmo fluxo do `--run` sem travar a janela. A barra de progresso fica indeterminada enquanto a execução anda, e a última linha do log aparece no status.
+
+- **Tarefas:** lista com tipo, interruptor e **Executar**. O formulário troca entre arquivos e banco. Pastas e arquivos entram pelo seletor do sistema. O banco usa os motores de `db_commands.json`, lista os bancos do servidor e aceita vários de uma vez, ou todos os que existirem na hora do backup. A prévia do comando mascara a senha. **Salvar tarefas** grava só essa seção.
+- **Google Drive:** conta de serviço ou OAuth, com texto de ajuda. **Escolher JSON** pode copiar a chave para `credentials/` e guardar o caminho relativo. Um link de pasta do Drive é reduzido ao ID. **Testar conexão** e **Autorizar OAuth no navegador** usam o que já está gravado.
+- **Agendamento:** mostra o agendador do sistema. Se a pasta foi movida, o aviso **Atualizar caminho no agendador** regrava a tarefa. **Configurar no agendador do sistema** salva a preferência e registra. **Remover agendamento automático** tira só a tarefa do sistema.
+- **Registros:** log do dia, com rolagem para o fim, **Atualizar log**, **Abrir pasta portátil** e **Recarregar modelos** para um `db_commands.json` editado à mão.
+
+### Linha de comando
+
+```powershell
+CloudBackup.exe --help
+CloudBackup.exe --run
+CloudBackup.exe --run --job 00000000-0000-0000-0000-000000000001
+```
+
+| Situação | Código |
+| --- | --- |
+| Ajuda, todas as tarefas selecionadas concluídas, ou nenhuma tarefa habilitada | 0 |
+| Argumento inválido, tarefa inexistente, JSON ilegível, falha de disco ou qualquer tarefa com erro | 1 |
+
+`--run` sem `--job` executa só as tarefas habilitadas. As duas tarefas de exemplo nascem desligadas, então o primeiro `--run` termina com sucesso e avisa que não havia tarefa habilitada. `--job` executa a tarefa daquele `id`, mesmo desligada. Se uma tarefa falha, o erro fica no log e a próxima continua. O código de saída é 1 quando qualquer tarefa selecionada falha.
+
+`--job` sem `--run` é recusado, para não abrir a janela com um argumento incompleto.
+
+### Console no Windows
+
+O projeto da interface é `WinExe`. No duplo clique não fica um console atrás da janela.
+
+No `--run`, o processo anexa o console do programa que o chamou (`AttachConsole`). Se não houver console, abre um. No Linux não existe esse subsistema: o terminal já recebe a saída.
+
+`dotnet run` ainda mostra um console, porque quem está na frente é o host do SDK, que é um programa de console. Isso não acontece com o `CloudBackup.exe` publicado ou compilado.
+
+Foi verificado no executável Release: `--help` e `--run` escreveram no console do PowerShell, `--run` saiu com código 0 e `--run --job nao-existe` saiu com código 1.
+
+## Arquivos portáteis
+
+Tudo fica em `AppContext.BaseDirectory`:
+
+| Arquivo | Função |
+| --- | --- |
+| `config.json` | Tarefas, agendamento e destino Google Drive |
+| `db_commands.json` | Modelos de `pg_dump` e `mysqldump` |
+| `logs/backup-YYYY-MM-DD.log` | Log do dia |
+| `logs/backup.log` | As mesmas linhas, num caminho estável |
+| `temp/{tarefa}_{instante}/` | Pasta de trabalho, apagada ao fim de cada tarefa |
+| `staging/` | Artefato final até o envio. Some depois do upload, salvo se `keepLocalCopy` for verdadeiro |
+| `tokens/` | Refresh token OAuth. Não use `%APPDATA%` nem `~/.credentials` |
+| `credentials/` | JSON copiado pelo painel para a pasta continuar portátil |
+
+Nada é gravado em AppData, ProgramData ou `/etc`.
+
+`PublishSingleFile` fica desligado. Numa publicação de arquivo único, `AppContext.BaseDirectory` passa a ser a pasta temporária de extração, e a configuração deixaria de ficar ao lado do executável.
+
+Publicação autocontida, ainda sem arquivo único:
+
+```powershell
+dotnet publish src/CloudBackup.UI -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o artifacts/win-x64
+dotnet publish src/CloudBackup.UI -c Release -r linux-x64 --self-contained true -p:PublishSingleFile=false -o artifacts/linux-x64
+```
+
+## config.json
+
+Propriedades em camelCase. Enums com o nome do código (`ServiceAccount`, `Daily`, `FilesAndFolders`, `Database`). O arquivo é indentado e aceita comentário e vírgula final, para edição manual. Um JSON inválido não é substituído.
+
+Campos principais:
+
+- `schemaVersion`: hoje é `1`. Uma versão maior que a aplicação recusa o arquivo sem alterá-lo.
+- `googleDrive.authType`: `ServiceAccount` ou `OAuthDesktop`.
+- `googleDrive.credentialsFilePath` e `googleDrive.targetFolderId`: usados na conexão e no envio.
+- `schedule.enabled`, `schedule.frequency` (`Daily`, `Weekly`, `Hourly`, `CustomCron`), `schedule.timeOfDay` (`HH:mm`), `schedule.daysOfWeek`, `schedule.intervalHours` e `schedule.customCronExpression`.
+- `schedule.cronOrTimeExpression` continua no arquivo para não perder o valor de configurações antigas. `Custom` antigo é lido como `CustomCron`. Um horário nesse campo vira agendamento diário.
+- `backupJobs[]`: `id`, `name`, `isEnabled`, `type`, `sourcePaths`, `databaseConfig`, `compressToZip`, `retentionCount`.
+
+`databaseConfig` leva `engineKey`, `host`, `port`, `databaseName`, `username`, `password` e `extraArgs`. Ele é obrigatório quando o tipo é `Database`. Uma tarefa de arquivos habilitada precisa de ao menos um caminho. A de exemplo nasce desligada, então pode ficar sem caminho.
+
+O exemplo comentado no repositório está em `samples/config.example.json`. O arquivo gerado na primeira execução tem o mesmo conteúdo de exemplo.
+
+## db_commands.json
+
+Lista extensível. Na primeira execução entram:
+
+- `postgres`: `pg_dump -h {host} -p {port} -U {user} -F c -b -v -f "{output}" {database}`
+  - senha prevista em `PGPASSWORD={password}`, fora dos argumentos;
+  - extensão `.dump`.
+- `mysql`: `mysqldump -h {host} -P {port} -u {user} {database} --result-file="{output}"`
+  - senha em `MYSQL_PWD={password}`, fora da lista de processos;
+  - extensão `.sql`.
+
+Marcadores: `{host}`, `{port}`, `{user}`, `{password}`, `{database}`, `{output}`. `ExtraArgs` é acrescentado ao final do comando.
+
+Um `db_commands.json` criado na Fase 1, com `-p"{password}"` no MySQL, não é reescrito. Na execução, esse trecho é removido e a senha vai para `MYSQL_PWD`, para não aparecer na lista de processos. O exemplo atual está em `samples/db_commands.example.json`.
+
+## Log
+
+Cada evento vai, sob um semáforo, para o arquivo do dia e para `logs/backup.log`. O formato é hora local com fuso, nível (`INF`, `WRN`, `ERR`) e a mensagem.
+
+O orquestrador não grava usuário, senha, argumentos extras nem o texto do comando. Se uma mensagem contiver `password=`, `pwd=` ou `senha=`, o valor é trocado por `[redigido]` antes de ir para o arquivo e para o console.
+
+## Segurança
+
+A senha do banco fica em texto no `config.json`. É uma escolha desta fase, para o arquivo continuar portátil e legível, e não um cofre. Quem copiar a pasta do executável copia a senha junto.
+
+- A senha não entra no log. No PostgreSQL ela vai em `PGPASSWORD`; no MySQL, em `MYSQL_PWD`. O processo é iniciado sem shell (`UseShellExecute = false`).
+- Arquivo bloqueado por outro programa é ignorado, com aviso, em vez de derrubar o ZIP inteiro. Se nenhum arquivo puder ser lido, a tarefa falha.
+- A chave da conta de serviço e o `client_secret.json` ficam no caminho informado em `config.json`, relativo à pasta do executável ou absoluto. O token OAuth fica só em `tokens/`.
+- No `--run`, se o OAuth ainda não tiver refresh token, a execução para com a mensagem `OAuth token not found. Open the application in GUI mode once to authorize your Google account.` O navegador não abre nesse modo.
+- No Linux, a gravação do JSON tenta deixar o arquivo só com leitura e escrita do usuário (`0600`). Se o sistema de arquivos não permitir, o JSON ainda é gravado.
+
+## Testes
+
+```powershell
+dotnet test CloudBackupPortable.sln
+```
+
+Os testes cobrem a validação, o JSON, o log, o parser da linha de comando, o ZIP, o dump, a limpeza de `temp/`, a retenção que não derruba um envio já feito, o caminho portátil das credenciais, a recusa do OAuth headless sem token e o agendador. Os testes do agendador não chamam o `schtasks` nem o `crontab` de verdade: um processo simulado devolve a saída. Não há chamada real à API do Google nos testes.
+
+## Execução local
+
+Para cada tarefa selecionada:
+
+1. Cria `temp/{id}_{instante}`.
+2. Arquivos e pastas: confere os caminhos e compacta a árvore em ZIP, sempre. Pastas e arquivos soltos podem vir juntos. A leitura usa blocos de 81920 bytes.
+3. Banco: monta o comando do modelo, executa o programa e exige código de saída 0 e um dump com tamanho maior que zero. Se `compressToZip` estiver ligado, o dump também vira ZIP.
+4. O nome do artefato é `{NomeSanitizado}_{yyyyMMdd_HHmmss}.ext`, em `staging/`.
+5. O arquivo sobe ao Google Drive em blocos de 10 MiB, com as propriedades `CloudBackupJobId` e `CloudBackupJobName`.
+6. Se o envio for confirmado e `keepLocalCopy` for falso, a cópia local é apagada. A retenção apaga no Drive os arquivos dessa tarefa que passarem do limite. Uma falha só da retenção fica como aviso e não desfaz o envio.
+7. A pasta `temp` da tarefa é apagada, inclusive quando há erro ou cancelamento.
+
+Na tela do Google Drive, **Testar conexão** confere a credencial e a pasta de destino. **Autorizar OAuth no navegador** abre o navegador uma vez e grava o token em `tokens/`. Salve as configurações antes. `pg_dump` e `mysqldump` precisam estar no `PATH`.
+
+## Agendamento no sistema
+
+O botão de configurar usa o executável atual. Se o processo é o `CloudBackup.exe` (ou o binário no Linux), a tarefa chama esse arquivo com `--run`. Se a aplicação está em `dotnet run`, a tarefa chama `dotnet` com a DLL e `--run`. Caminhos com espaço ficam entre aspas.
+
+A pasta de trabalho da tarefa é a pasta do executável. A aplicação lê `config.json` nessa mesma raiz portátil, então o backup não depende da pasta em que o sistema iniciou o processo.
+
+No Windows a tarefa se chama `\CloudBackupPortable\AutoBackup`. Ela é criada com `schtasks /Create /XML`, para o usuário atual, em nível mínimo, oculta, e com execução atrasada se o computador estava desligado. Atualizar substitui a tarefa. Remover usa `schtasks /Delete /F`. Se o Agendador recusar o acesso, a mensagem explica que a tarefa pessoal não exige administrador, mas a política do computador pode bloquear o comando.
+
+No Linux a linha do crontab termina com `# CloudBackupPortable_ManagedTask`. Atualizar e remover leem `crontab -l`, preservam as outras linhas e instalam o resultado com `crontab` apontando para um arquivo temporário. A ausência de crontab é tratada como lista vazia. A linha entra na pasta do executável e acrescenta a saída em `logs/cron-bootstrap.log`. Um agendamento desligado fica comentado.
+
+No macOS e nos demais sistemas a consulta responde que não há agendador suportado. Registrar ou remover explica o limite, sem derrubar a janela.
+
+Diário vira `mm HH * * *`. Semanal vira `mm HH * *` seguido dos dias, com domingo em `0`. Horário vira `0 */N * * *`. Uma expressão cron livre precisa ter cinco campos e não pode carregar comando. No Windows, só as formas diária, semanal e horária dessa expressão são importadas.
+
+## Pasta portátil publicada
+
+Os scripts na raiz geram as duas pastas, autocontidas e em arquivo único:
+
+```powershell
+.\publish-portable.ps1
+```
+
+```bash
+./publish-portable.sh
+```
+
+O resultado fica em `dist/CloudBackupPortable-win-x64/` e `dist/CloudBackupPortable-linux-x64/`. Cada uma traz o executável, `db_commands.json` e `README-PORTABLE.txt`. `config.json` nasce na primeira abertura. Copie a pasta inteira para onde quiser e execute.
+
+## Fora desta fase
+
+- Rotação que apaga logs antigos.

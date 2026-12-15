@@ -1,0 +1,115 @@
+using CloudBackup.Application.Orchestration;
+using CloudBackup.Application.UseCases;
+using CloudBackup.Domain.Abstractions;
+using CloudBackup.Infrastructure.Backup;
+using CloudBackup.Infrastructure.Compression;
+using CloudBackup.Infrastructure.Configuration;
+using CloudBackup.Infrastructure.Database;
+using CloudBackup.Infrastructure.GoogleDrive;
+using CloudBackup.Infrastructure.Logging;
+using CloudBackup.Infrastructure.Portability;
+using CloudBackup.Infrastructure.Processes;
+using CloudBackup.Infrastructure.Scheduling;
+using CloudBackup.UI.Services;
+using CloudBackup.UI.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace CloudBackup.UI.Hosting;
+
+/// <summary>
+/// Contêiner compartilhado pelo modo gráfico e pelo modo headless.
+/// </summary>
+internal static class AppHost
+{
+    private static ServiceProvider? _services;
+
+    /// <summary>Estado de preparação dos arquivos portáteis.</summary>
+    public static StartupState Startup { get; } = new();
+
+    /// <summary>Provedor já configurado.</summary>
+    public static IServiceProvider Services =>
+        _services ?? throw new InvalidOperationException("O contêiner de DI ainda não foi configurado.");
+
+    /// <summary>
+    /// Registra os mesmos serviços nos dois modos.
+    /// O console só entra no modo headless, para a interface não depender de um terminal.
+    /// </summary>
+    public static void Configure(bool includeConsoleLogger)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton(Startup);
+        services.AddSingleton<PortablePaths>();
+        services.AddSingleton<FileLoggerService>();
+
+        if (includeConsoleLogger)
+        {
+            services.AddSingleton<ConsoleLoggerService>();
+            services.AddSingleton<ILoggerService>(provider => new CompositeLoggerService(
+                provider.GetRequiredService<FileLoggerService>(),
+                provider.GetRequiredService<ConsoleLoggerService>()));
+        }
+        else
+        {
+            services.AddSingleton<ILoggerService>(provider => provider.GetRequiredService<FileLoggerService>());
+        }
+
+        services.AddSingleton<IRuntimeContext>(new RuntimeContext(allowInteractiveAuthorization: !includeConsoleLogger));
+        services.AddSingleton<IConfigService, JsonConfigService>();
+        services.AddSingleton<IDbCommandTemplateProvider, JsonDbCommandProvider>();
+        services.AddSingleton<IBackupWorkspace, PortableBackupWorkspace>();
+        services.AddSingleton<IProcessRunner, ProcessRunner>();
+        services.AddSingleton<ITaskSchedulerService>(provider => TaskSchedulerServiceFactory.Create(
+            provider.GetRequiredService<IProcessRunner>(),
+            provider.GetRequiredService<PortablePaths>(),
+            provider.GetRequiredService<ILoggerService>()));
+        services.AddSingleton<ICompressionService, CompressionService>();
+        services.AddSingleton<IDatabaseDiscoveryService, DatabaseDiscoveryService>();
+        services.AddSingleton<IGoogleDriveAuthProvider, GoogleDriveAuthProvider>();
+        services.AddSingleton<ICloudStorageService, GoogleDriveStorageService>();
+        services.AddSingleton<IBackupStrategy, FilesBackupStrategy>();
+        services.AddSingleton<IBackupStrategy, DatabaseBackupStrategy>();
+        services.AddSingleton<IBackupOrchestrator, BackupOrchestrator>();
+        services.AddSingleton<ILoadConfigurationUseCase, LoadConfigurationUseCase>();
+        services.AddSingleton<ISaveConfigurationUseCase, SaveConfigurationUseCase>();
+        services.AddSingleton<ILoadDbCommandTemplatesUseCase, LoadDbCommandTemplatesUseCase>();
+
+        if (!includeConsoleLogger)
+        {
+            services.AddSingleton<UiActivity>();
+            services.AddSingleton<IDesktopInteraction, AvaloniaDesktopInteraction>();
+            services.AddSingleton<ConfigSectionStore>();
+            services.AddSingleton<EngineCatalog>();
+            services.AddSingleton<LogsViewModel>();
+            services.AddSingleton<BackupRunController>();
+            services.AddSingleton<JobsViewModel>();
+            services.AddSingleton<CloudConfigViewModel>();
+            services.AddSingleton<SchedulerViewModel>();
+            services.AddSingleton<MainWindowViewModel>();
+        }
+
+        _services = services.BuildServiceProvider(new ServiceProviderOptions
+        {
+            ValidateOnBuild = true,
+            ValidateScopes = true
+        });
+    }
+
+    /// <summary>
+    /// Garante config.json e db_commands.json na pasta do executável.
+    /// </summary>
+    public static async Task EnsurePortableFilesAsync(CancellationToken cancellationToken)
+    {
+        await Services.GetRequiredService<IConfigService>().EnsureDefaultAsync(cancellationToken);
+        await Services.GetRequiredService<IDbCommandTemplateProvider>().EnsureDefaultAsync(cancellationToken);
+    }
+
+    /// <summary>Descarta o contêiner e o logger de arquivo.</summary>
+    public static async ValueTask DisposeAsync()
+    {
+        if (_services is null)
+            return;
+
+        await _services.DisposeAsync();
+        _services = null;
+    }
+}

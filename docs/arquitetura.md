@@ -1,0 +1,123 @@
+# Arquitetura das Fases 1 a 5
+
+CloudBackup Portable separa o modelo, os casos de uso, os adaptadores de disco e a interface. O executável é um só. O modo gráfico e o modo `--run` usam o mesmo contêiner de injeção de dependência e os mesmos arquivos.
+
+## Projetos
+
+`CloudBackup.Domain` não referencia pacotes. Contém:
+
+- `AppConfig`, `BackupJob`, `DatabaseConfig`, `GoogleDriveSettings`, `ScheduleSettings`;
+- `DbCommandCatalog` e `DbCommandTemplate`;
+- os enums `AuthType`, `BackupJobType` e `ScheduleFrequency`;
+- `BackupRunResult` e `BackupArtifactResult`;
+- as portas de configuração, log, orquestração, `IBackupStrategy`, `ICompressionService`, `IProcessRunner`, `IBackupWorkspace`, `ICloudStorageService` e `ITaskSchedulerService`;
+- `ScheduleStatusInfo` e a tradução de `ScheduleSettings` para cron;
+- `ConfigurationException` e `BackupExecutionException`.
+
+`CloudBackup.Application` depende só do Domain. Contém os DTOs, o mapeamento, os casos de uso de leitura e gravação, o parser `CliRunRequest` e o `BackupOrchestrator`. O orquestrador escolhe a estratégia, publica o artefato em `staging/` e isola a falha de cada tarefa.
+
+`CloudBackup.Infrastructure` grava JSON com `System.Text.Json` (`WriteIndented = true`), mantém o log, compacta em ZIP, executa o dump e resolve os caminhos a partir de `AppContext.BaseDirectory`. Também referencia Application, para a direção da dependência ficar registrada na solução.
+
+`CloudBackup.UI` é o único executável. Monta o `ServiceCollection`, garante os dois JSON na subida e escolhe o modo.
+
+## Subida
+
+`Program.Main` interpreta os argumentos antes de qualquer tipo do Avalonia.
+
+1. `--help` anexa o console no Windows, imprime o uso e sai com 0.
+2. Argumento inválido anexa o console, imprime o erro e sai com 1. A janela não abre.
+3. `--run` anexa o console, monta o DI com log em arquivo e no console, cria os JSON se faltarem, resolve `IBackupOrchestrator`, chama `RunAsync` e sai com 0 ou 1. O Avalonia não é inicializado.
+4. Sem argumentos, monta o DI só com o log em arquivo, cria os JSON, registra uma linha de abertura e chama `StartWithClassicDesktopLifetime`.
+
+O projeto é `WinExe` para o Windows não manter um console no modo gráfico. `WindowsConsoleAttacher` só roda na ajuda, no erro de argumento e no `--run`.
+
+## Contêiner
+
+Os dois modos registram:
+
+- `PortablePaths`
+- `FileLoggerService`
+- `IConfigService` → `JsonConfigService`
+- `IDbCommandTemplateProvider` → `JsonDbCommandProvider`
+- `IBackupWorkspace` → `PortableBackupWorkspace`
+- `IProcessRunner` → `ProcessRunner`
+- `ITaskSchedulerService` → `WindowsTaskSchedulerService`, `LinuxCrontabService` ou `UnsupportedTaskSchedulerService`, escolhido por `TaskSchedulerServiceFactory`
+- `ICompressionService` → `CompressionService`
+- `ICloudStorageService` → `GoogleDriveStorageService`
+- `IGoogleDriveAuthProvider` → `GoogleDriveAuthProvider`
+- `IBackupStrategy` → `FilesBackupStrategy` e `DatabaseBackupStrategy`
+- `IDatabaseDiscoveryService` → `DatabaseDiscoveryService`
+- `IBackupOrchestrator` → `BackupOrchestrator`
+- casos de uso de carregar e salvar configuração e de ler os modelos
+
+O modo headless acrescenta `ConsoleLoggerService` e publica `ILoggerService` como um composto: primeiro o arquivo, depois o console. O modo gráfico publica só o arquivo e registra `MainWindowViewModel`.
+
+`ValidateOnBuild` e `ValidateScopes` ficam ligados para falhar na subida se um registro estiver incompleto.
+
+## Persistência
+
+`PortablePaths` escolhe a pasta do executável quando `Environment.ProcessPath` é o `CloudBackup`, e `AppContext.BaseDirectory` quando o processo é o host `dotnet` ou o `testhost`. Assim a publicação de arquivo único não grava `config.json` na pasta temporária das bibliotecas nativas. Credenciais copiadas pelo painel vão para `credentials/` com caminho relativo.
+
+`JsonFileStore` lê com nomes de propriedade sem diferenciar maiúsculas e grava indentado, em camelCase, com os enums no nome do C#. Acentos não são escapados como `\uXXXX`, para o arquivo continuar legível. Aspas dentro de um comando continuam escapadas porque o JSON exige.
+
+A gravação usa um temporário de nome único na mesma pasta e só então `File.Move` com substituição. Duas instâncias não disputam o mesmo `.tmp`. Um JSON inválido gera `ConfigurationException` e o arquivo original permanece.
+
+`EnsureDefaultAsync` não reescreve um arquivo que já existe. Apagar o arquivo e abrir de novo recria o padrão.
+
+No Linux, depois da gravação, o código tenta `0600`. Falha de permissão não desfaz o JSON.
+
+## Log
+
+`FileLoggerService` serializa as escritas com `SemaphoreSlim`. Cada linha é acrescentada a `logs/backup-YYYY-MM-DD.log` e a `logs/backup.log`. O arquivo diário muda sozinho quando a data local muda; os dias anteriores não são apagados nesta fase.
+
+`LogSanitizer` redige atribuições `password=`, `pwd=` e `senha=` antes da formatação. O orquestrador, além disso, simplesmente não envia usuário, senha, `extraArgs` nem o comando.
+
+## Interface
+
+A janela usa Fluent Theme escuro e MVVM com CommunityToolkit.Mvvm 8.4, no formato de campo (`[ObservableProperty]` em campo privado), compatível com C# 12.
+
+`MainWindowViewModel` fala com os casos de uso, não com o arquivo. Salvar valida no domínio, grava e relê. Erro de validação ou de disco aparece na faixa vermelha e não fecha a janela. A seção de registros mostra o final do log do dia, com o arquivo aberto em modo compartilhado para não brigar com o logger.
+
+O botão **Testar tarefas habilitadas** chama `IBackupOrchestrator.RunAsync(null)` em segundo plano. Na seção Google Drive, **Testar conexão com o Google Drive** e **Autorizar conta OAuth** usam a configuração já gravada.
+
+O painel tem quatro módulos registrados no DI: `JobsViewModel`, `CloudConfigViewModel`, `SchedulerViewModel` e `LogsViewModel`. A janela só navega e dispara **Executar backups habilitados agora**. Cada módulo grava a própria seção do `config.json` depois de reler o disco, para não apagar o que outra tela já salvou. Backup, teste de conexão e registro no sistema rodam em segundo plano; a barra superior mostra sucesso ou erro e uma barra de progresso indeterminada.
+
+A seção de agendamento mostra `ScheduleStatusInfo`. **Configurar no agendador do sistema** grava a preferência e chama `RegisterOrUpdateScheduleAsync`. Se `PathMismatchWarning` estiver ligado, **Atualizar caminho no agendador** faz o mesmo com o executável atual. **Remover agendamento automático** chama `UnregisterScheduleAsync`. A consulta de estado não marca a janela como ocupada.
+
+## Agendador
+
+`TaskSchedulerServiceFactory` escolhe a implementação com `OperatingSystem.IsWindows()` e `OperatingSystem.IsLinux()`. Outros sistemas recebem `UnsupportedTaskSchedulerService`.
+
+`PortableLaunchCommand` lê `Environment.ProcessPath`. Se esse caminho é o executável da aplicação, a tarefa o chama com `--run`. Se o processo é o host `dotnet` ou o `testhost`, a tarefa usa o executável ao lado da DLL ou, na falta dele, `dotnet` mais a DLL. A pasta de trabalho é a pasta desse executável. O restante da aplicação continua em `AppContext.BaseDirectory`, então um início em `C:\Windows\System32` ou `/root` não muda o `config.json`.
+
+No Windows, `WindowsScheduledTaskXml` gera o XML da tarefa `\CloudBackupPortable\AutoBackup` com `InteractiveToken`, `LeastPrivilege`, `Hidden`, `StartWhenAvailable` e `WorkingDirectory`. `schtasks /Create /XML /F` importa o arquivo. `schtasks /Query /XML` devolve a tarefa em UTF-16, e o serviço compara o `<Command>` (e a DLL, quando o lançamento é via `dotnet`) com o processo atual. Caminhos diferentes ligam `PathMismatchWarning`. `schtasks /Delete /F` remove a tarefa. Acesso negado vira uma mensagem clara, sem elevação automática.
+
+No Linux, `CrontabDocument` marca a linha com `# CloudBackupPortable_ManagedTask`. `crontab -l` com saída "no crontab" vira lista vazia. As demais linhas do usuário são regravadas. A linha gerenciada faz `cd` para a pasta do executável, chama `--run` e acrescenta a saída em `logs/cron-bootstrap.log`.
+
+`ScheduleFrequencyJsonConverter` lê o valor antigo `Custom` e o número antigo `2` como `CustomCron`, antes do conversor genérico de enum. A gravação nova usa os nomes `Daily`, `Weekly`, `Hourly` e `CustomCron`.
+
+## Pipeline local
+
+`BackupOrchestrator` percorre as tarefas selecionadas em sequência. Para cada uma:
+
+1. `IBackupWorkspace` cria `temp/{id}_{instante}`.
+2. A `IBackupStrategy` do tipo prepara a origem. Arquivos devolvem um manifesto. Banco devolve o dump.
+3. Arquivos são sempre compactados. O dump só é compactado quando `CompressToZip` está ligado.
+4. `GoogleDriveStorageService` envia o arquivo em upload resumível. Só depois da confirmação a cópia local sai, se `KeepLocalCopy` for falso, e a retenção roda. Erro de retenção vira aviso.
+5. O `finally` apaga a pasta temp, também em erro e cancelamento.
+
+A autenticação usa `CredentialFactory` para conta de serviço e `GoogleWebAuthorizationBroker` com `FileDataStore` em `tokens/` para OAuth. O escopo é `DriveService.ScopeConstants.Drive`. No `--run`, a ausência de refresh token encerra a tarefa na hora, sem esperar um navegador.
+
+`CompressionService` usa `ZipArchive` com `CompressionLevel.Optimal` e cópia em blocos de 81920 bytes. Abre a origem com `FileShare.ReadWrite`. Arquivo bloqueado vira aviso e segue. Reparse point não é seguido, para não entrar em laço.
+
+`ProcessRunner` não usa o shell. Lê stdout e stderr ao mesmo tempo, devolve o texto acumulado, aplica tempo máximo e encerra a árvore do processo no cancelamento ou no estouro do tempo. Uma lista de argumentos pronta evita quebrar caminhos com espaço. A senha do modelo vai para o ambiente do processo (`PGPASSWORD`, `MYSQL_PWD`), não para os argumentos. `DatabaseDiscoveryService` usa o comando de descoberta do mesmo arquivo para listar os bancos. Com `backupAllDatabases`, essa lista é feita de novo em cada `--run`. Vários dumps da mesma tarefa saem num único ZIP. Um `db_commands.json` antigo recebe o comando de descoberta na leitura, sem trocar o comando de dump.
+
+## Resultado do `--run`
+
+- Tarefa pedida que não existe: falha, código 1.
+- Nenhuma tarefa habilitada, sem `--job`: sucesso, código 0, com aviso no log.
+- Todas as tarefas selecionadas concluídas: sucesso, código 0.
+- Uma ou mais tarefas com erro: as demais continuam, e o código final é 1.
+- Exceção de disco ou JSON inválido: código 1, com a falha no log e no console.
+
+A frase fixa `Headless backup triggered` continua sendo a primeira linha funcional do orquestrador.

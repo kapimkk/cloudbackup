@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CloudBackup.UI.ViewModels"
+             x:Class="CloudBackup.UI.Views.CloudConfigView"
+             x:DataType="vm:CloudConfigViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <Border Classes="card" MaxWidth="720" HorizontalAlignment="Left">
+      <StackPanel Spacing="14">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="field-label" Text="Autenticação"/>
+          <ComboBox ItemsSource="{Binding AuthTypes}"
+                    SelectedItem="{Binding SelectedAuthType, Mode=TwoWay}"
+                    HorizontalAlignment="Stretch"/>
+          <TextBlock Classes="muted" Text="{Binding AuthHelp}" TextWrapping="Wrap"/>
+        </StackPanel>
+        <StackPanel Spacing="6">
+          <TextBlock Classes="field-label" Text="Arquivo de credenciais"/>
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBox Classes="mono" Text="{Binding CredentialsFilePath, Mode=TwoWay}" Watermark="credentials/chave.json"/>
+            <Button Grid.Column="1" Content="Escolher JSON..." Command="{Binding PickCredentialsCommand}" Margin="8,0,0,0"/>
+          </Grid>
+          <CheckBox Content="Copiar o JSON para a pasta portátil (credentials/)"
+                    IsChecked="{Binding CopyCredentialIntoPortableFolder, Mode=TwoWay}"/>
+        </StackPanel>
+        <StackPanel Spacing="6">
+          <TextBlock Classes="field-label" Text="ID da pasta de destino"/>
+          <TextBox Text="{Binding TargetFolderId, Mode=TwoWay}"
+                   Watermark="Cole o ID ou o link da pasta do Drive"/>
+          <TextBlock Classes="muted" TextWrapping="Wrap"
+                     Text="Se colar um link como https://drive.google.com/drive/folders/..., só o ID da pasta é guardado."/>
+        </StackPanel>
+        <Border Classes="banner success" IsVisible="{Binding ConnectionSucceeded}">
+          <TextBlock Text="{Binding ConnectionDetail}" TextWrapping="Wrap"/>
+        </Border>
+        <Border Classes="banner danger" IsVisible="{Binding ConnectionFailed}">
+          <TextBlock Text="{Binding ConnectionDetail}" TextWrapping="Wrap"/>
+        </Border>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Classes="primary" Content="Salvar configurações" Command="{Binding SaveCommand}" ToolTip.Tip="Save Settings"/>
+          <Button Content="Testar conexão" Command="{Binding TestConnectionCommand}" ToolTip.Tip="Test Connection"/>
+          <Button Content="Autorizar OAuth no navegador"
+                  Command="{Binding AuthorizeCommand}"
+                  IsVisible="{Binding IsOAuthSelected}"
+                  ToolTip.Tip="Authorize OAuth in Browser"/>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </ScrollViewer>
+</UserControl>

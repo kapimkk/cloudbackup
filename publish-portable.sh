@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Publica as pastas portáteis de Windows e Linux ao lado deste script.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+publish_portable() {
+    local runtime="$1"
+    local output="$ROOT/dist/CloudBackupPortable-$runtime"
+    rm -rf "$output"
+    dotnet publish "$ROOT/src/CloudBackup.UI/CloudBackup.UI.csproj" \
+        -c Release \
+        -r "$runtime" \
+        --self-contained true \
+        -p:PublishSingleFile=true \
+        -p:IncludeNativeLibrariesForSelfExtract=true \
+        -p:DebugType=None \
+        -p:DebugSymbols=false \
+        -o "$output"
+    find "$output" -name '*.pdb' -delete
+    cp "$ROOT/samples/db_commands.example.json" "$output/db_commands.json"
+    cp "$ROOT/packaging/README-PORTABLE.txt" "$output/README-PORTABLE.txt"
+}
+
+publish_portable win-x64
+publish_portable linux-x64
+printf 'Pastas prontas em %s\n' "$ROOT/dist"

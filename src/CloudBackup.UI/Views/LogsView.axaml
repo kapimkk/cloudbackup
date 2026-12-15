@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CloudBackup.UI.ViewModels"
+             x:Class="CloudBackup.UI.Views.LogsView"
+             x:DataType="vm:LogsViewModel">
+  <Grid RowDefinitions="Auto,*,Auto">
+    <StackPanel Spacing="8" Margin="0,0,0,12">
+      <TextBlock Classes="muted" Text="{Binding DailyLogFilePath, StringFormat='Diário: {0}'}" TextWrapping="Wrap"/>
+      <TextBlock Classes="muted" Text="{Binding StableLogFilePath, StringFormat='Estável: {0}'}" TextWrapping="Wrap"/>
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="Atualizar log" Command="{Binding RefreshLogsCommand}" ToolTip.Tip="Refresh Logs"/>
+        <Button Content="Abrir pasta portátil" Command="{Binding OpenPortableFolderCommand}" ToolTip.Tip="Open Portable Root Folder"/>
+      </StackPanel>
+    </StackPanel>
+
+    <TextBox x:Name="LogBox"
+             Grid.Row="1"
+             Classes="mono"
+             Text="{Binding LogContent}"
+             IsReadOnly="True"
+             AcceptsReturn="True"
+             TextWrapping="NoWrap"/>
+
+    <Border Grid.Row="2" Classes="card" Margin="0,12,0,0" MaxHeight="220">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
+          <TextBlock FontWeight="SemiBold" Text="Modelos de banco"/>
+          <TextBlock Classes="muted" Text="{Binding Catalog.CatalogFilePath}" TextWrapping="Wrap"/>
+          <Button Content="Recarregar modelos" Command="{Binding ReloadTemplatesCommand}" HorizontalAlignment="Left" ToolTip.Tip="Reload DB Templates"/>
+          <TextBlock Classes="muted" Text="{Binding Catalog.Error}" TextWrapping="Wrap" IsVisible="{Binding Catalog.HasError}"/>
+        </StackPanel>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl ItemsSource="{Binding Catalog.Templates}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:DbCommandTemplateItemViewModel">
+                <StackPanel Spacing="4" Margin="0,0,0,12">
+                  <TextBlock FontWeight="SemiBold" Text="{Binding Headline}"/>
+                  <TextBlock Classes="muted" Text="{Binding PasswordWarning}" TextWrapping="Wrap"/>
+                  <TextBox Classes="mono" Text="{Binding CommandTemplate}" IsReadOnly="True" TextWrapping="Wrap"/>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

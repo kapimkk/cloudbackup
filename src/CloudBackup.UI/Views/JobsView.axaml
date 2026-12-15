@@ -1,0 +1,182 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CloudBackup.UI.ViewModels"
+             x:Class="CloudBackup.UI.Views.JobsView"
+             x:DataType="vm:JobsViewModel">
+  <Grid ColumnDefinitions="340,*">
+    <DockPanel Margin="0,0,16,0">
+      <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
+        <Button Content="Nova tarefa" Command="{Binding AddJobCommand}"/>
+        <Button Content="Duplicar" Command="{Binding DuplicateJobCommand}"/>
+        <Button Content="Excluir" Command="{Binding DeleteJobCommand}"/>
+      </StackPanel>
+      <ListBox ItemsSource="{Binding Jobs}" SelectedItem="{Binding SelectedJob, Mode=TwoWay}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:BackupJobItemViewModel">
+            <Grid ColumnDefinitions="*,Auto" Margin="2">
+              <StackPanel Spacing="6">
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Border Classes="badge">
+                    <TextBlock Text="{Binding TypeLabel}"/>
+                  </Border>
+                  <Border Classes="badge" Classes.on="{Binding IsEnabled}">
+                    <TextBlock Text="{Binding StatusLabel}"/>
+                  </Border>
+                </StackPanel>
+              </StackPanel>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <CheckBox IsChecked="{Binding IsEnabled, Mode=TwoWay}" ToolTip.Tip="Habilitar ou desligar"/>
+                <Button Content="Executar"
+                        Command="{Binding RunCommand}"
+                        ToolTip.Tip="Run This Job Now"/>
+              </StackPanel>
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+
+    <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
+      <Panel>
+        <TextBlock IsVisible="{Binding ShowEmptyJobs}"
+                   Classes="muted"
+                   Text="Nenhuma tarefa ainda. Use Nova tarefa para criar a primeira."/>
+        <Border Classes="card" IsVisible="{Binding HasSelectedJob}">
+          <StackPanel Spacing="14" IsVisible="{Binding HasSelectedJob}">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="Editor da tarefa" FontWeight="SemiBold" FontSize="18" VerticalAlignment="Center"/>
+              <Button Grid.Column="1"
+                      Classes="primary"
+                      Content="Salvar tarefas"
+                      Command="{Binding SaveCommand}"/>
+            </Grid>
+            <StackPanel Spacing="6">
+              <TextBlock Classes="field-label" Text="Identificador (--job)"/>
+              <TextBox Classes="mono" Text="{Binding SelectedJob.Id}" IsReadOnly="True"/>
+            </StackPanel>
+            <StackPanel Spacing="6">
+              <TextBlock Classes="field-label" Text="Nome"/>
+              <TextBox Text="{Binding SelectedJob.Name, Mode=TwoWay}"/>
+            </StackPanel>
+            <CheckBox Content="Tarefa habilitada" IsChecked="{Binding SelectedJob.IsEnabled, Mode=TwoWay}"/>
+            <StackPanel Spacing="6">
+              <TextBlock Classes="field-label" Text="Tipo"/>
+              <ComboBox ItemsSource="{Binding SelectedJob.TypeOptions}"
+                        SelectedItem="{Binding SelectedJob.SelectedType, Mode=TwoWay}"
+                        HorizontalAlignment="Stretch"/>
+            </StackPanel>
+
+            <StackPanel Spacing="8" IsVisible="{Binding SelectedJob.IsFileJob}">
+              <TextBlock Classes="field-label" Text="Pastas e arquivos de origem"/>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="Adicionar pasta..." Command="{Binding AddFolderCommand}" ToolTip.Tip="Add Folder..."/>
+                <Button Content="Adicionar arquivos..." Command="{Binding AddFilesCommand}" ToolTip.Tip="Add Files..."/>
+              </StackPanel>
+              <ItemsControl ItemsSource="{Binding SelectedJob.SourcePaths}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SourcePathItem">
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                      <TextBlock Classes="mono" Text="{Binding Path}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                      <Button Grid.Column="1" Content="Remover" Command="{Binding RemoveCommand}" Margin="8,0,0,0"/>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
+            <StackPanel Spacing="12" IsVisible="{Binding SelectedJob.IsDatabaseJob}">
+              <StackPanel Spacing="6">
+                <TextBlock Classes="field-label" Text="Motor"/>
+                <ComboBox ItemsSource="{Binding SelectedJob.Engines}"
+                          SelectedItem="{Binding SelectedJob.SelectedEngine, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch"/>
+              </StackPanel>
+              <Grid ColumnDefinitions="*,140">
+                <StackPanel Spacing="6" Margin="0,0,12,0">
+                  <TextBlock Classes="field-label" Text="Host"/>
+                  <TextBox Text="{Binding SelectedJob.Host, Mode=TwoWay}" Watermark="localhost"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="6">
+                  <TextBlock Classes="field-label" Text="Porta"/>
+                  <NumericUpDown Minimum="1" Maximum="65535" Increment="1" FormatString="0"
+                                 Value="{Binding SelectedJob.Port, Mode=TwoWay}"/>
+                </StackPanel>
+              </Grid>
+              <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="field-label" Text="Bancos" VerticalAlignment="Center"/>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                    <ProgressBar Width="72" Height="6" IsIndeterminate="True" IsVisible="{Binding IsFetchingDatabases}" VerticalAlignment="Center"/>
+                    <Button Content="Carregar bancos"
+                            Command="{Binding RefreshDatabasesCommand}"
+                            ToolTip.Tip="Load / Refresh Databases"/>
+                  </StackPanel>
+                </Grid>
+                <TextBlock Classes="muted" Text="{Binding DatabaseStatus}" TextWrapping="Wrap"/>
+                <CheckBox Content="Fazer backup de todos os bancos disponíveis (descobrir na execução)"
+                          IsChecked="{Binding SelectedJob.BackupAllDatabases, Mode=TwoWay}"/>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Content="Marcar todos" Command="{Binding SelectAllDatabasesCommand}"/>
+                  <Button Content="Desmarcar todos" Command="{Binding UnselectAllDatabasesCommand}"/>
+                </StackPanel>
+                <Border BorderBrush="#2A3442" BorderThickness="1" CornerRadius="8" Padding="8" MaxHeight="180"
+                        IsEnabled="{Binding SelectedJob.CanSelectDatabases}"
+                        Opacity="{Binding SelectedJob.DatabaseListOpacity}">
+                  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding SelectedJob.DatabaseChoices}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DatabaseChoice">
+                          <CheckBox Content="{Binding Name}"
+                                    IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                    IsEnabled="{Binding IsEnabled}"
+                                    Margin="0,2"/>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                </Border>
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBox Text="{Binding SelectedJob.CustomDatabaseName, Mode=TwoWay}" Watermark="Nome do banco"/>
+                  <Button Grid.Column="1" Content="Adicionar" Command="{Binding AddCustomDatabaseCommand}" Margin="8,0,0,0"/>
+                </Grid>
+              </StackPanel>
+              <Grid ColumnDefinitions="*,*">
+                <StackPanel Spacing="6" Margin="0,0,12,0">
+                  <TextBlock Classes="field-label" Text="Usuário"/>
+                  <TextBox Text="{Binding SelectedJob.Username, Mode=TwoWay}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="6">
+                  <TextBlock Classes="field-label" Text="Senha"/>
+                  <TextBox Text="{Binding SelectedJob.Password, Mode=TwoWay}" PasswordChar="*"/>
+                </StackPanel>
+              </Grid>
+              <TextBlock Classes="muted" TextWrapping="Wrap"
+                         Text="A senha fica em config.json, nesta pasta. Ela não entra no log nem nesta prévia."/>
+              <StackPanel Spacing="6">
+                <TextBlock Classes="field-label" Text="Argumentos extras"/>
+                <TextBox Text="{Binding SelectedJob.ExtraArgs, Mode=TwoWay}"/>
+              </StackPanel>
+              <StackPanel Spacing="6">
+                <TextBlock Classes="field-label" Text="Prévia do comando"/>
+                <TextBox Classes="mono"
+                         Text="{Binding SelectedJob.CommandPreview}"
+                         IsReadOnly="True"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"/>
+              </StackPanel>
+            </StackPanel>
+
+            <CheckBox Content="Compactar em ZIP" IsChecked="{Binding SelectedJob.CompressToZip, Mode=TwoWay}"/>
+            <CheckBox Content="Manter cópia local depois do envio" IsChecked="{Binding SelectedJob.KeepLocalCopy, Mode=TwoWay}"/>
+            <StackPanel Spacing="6">
+              <TextBlock Classes="field-label" Text="Backups a manter no Drive"/>
+              <NumericUpDown Minimum="0" Maximum="9999" Increment="1" FormatString="0" Width="140" HorizontalAlignment="Left"
+                             Value="{Binding SelectedJob.RetentionCount, Mode=TwoWay}"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Panel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>
