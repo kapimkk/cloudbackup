@@ -1,10 +1,12 @@
 using CloudBackup.Application.Orchestration;
 using CloudBackup.Application.UseCases;
 using CloudBackup.Domain.Abstractions;
+using CloudBackup.Domain.Dispatch;
 using CloudBackup.Infrastructure.Backup;
 using CloudBackup.Infrastructure.Compression;
 using CloudBackup.Infrastructure.Configuration;
 using CloudBackup.Infrastructure.Database;
+using CloudBackup.Infrastructure.Dispatch;
 using CloudBackup.Infrastructure.GoogleDrive;
 using CloudBackup.Infrastructure.Logging;
 using CloudBackup.Infrastructure.Portability;
@@ -64,6 +66,7 @@ internal static class AppHost
             provider.GetRequiredService<ILoggerService>()));
         services.AddSingleton<ICompressionService, CompressionService>();
         services.AddSingleton<IDatabaseDiscoveryService, DatabaseDiscoveryService>();
+        services.AddSingleton<IDriveDeskService, DriveDeskService>();
         services.AddSingleton<IGoogleDriveAuthProvider, GoogleDriveAuthProvider>();
         services.AddSingleton<ICloudStorageService, GoogleDriveStorageService>();
         services.AddSingleton<IBackupStrategy, FilesBackupStrategy>();
@@ -83,6 +86,7 @@ internal static class AppHost
             services.AddSingleton<BackupRunController>();
             services.AddSingleton<JobsViewModel>();
             services.AddSingleton<SettingsViewModel>();
+            services.AddSingleton<SendDeskViewModel>();
             services.AddSingleton<CloudConfigViewModel>();
             services.AddSingleton<SchedulerViewModel>();
             services.AddSingleton<MainWindowViewModel>();

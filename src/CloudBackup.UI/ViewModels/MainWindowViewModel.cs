@@ -11,6 +11,7 @@ namespace CloudBackup.UI.ViewModels;
 /// </summary>
 public partial class MainWindowViewModel : ObservableObject
 {
+    private readonly SendDeskViewModel _send;
     private readonly SettingsViewModel _settings;
     private readonly JobsViewModel _jobs;
     private readonly CloudConfigViewModel _cloud;
@@ -24,6 +25,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     /// <summary>Cria a casca com os quatro módulos.</summary>
     public MainWindowViewModel(
+        SendDeskViewModel send,
         SettingsViewModel settings,
         JobsViewModel jobs,
         CloudConfigViewModel cloud,
@@ -35,6 +37,7 @@ public partial class MainWindowViewModel : ObservableObject
         StartupState startup,
         PortablePaths paths)
     {
+        _send = send;
         _settings = settings;
         _jobs = jobs;
         _cloud = cloud;
@@ -66,6 +69,9 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>Itens da barra lateral.</summary>
     public IReadOnlyList<NavigationItem> Sections { get; }
 
+    /// <summary>Módulo de envio.</summary>
+    public SendDeskViewModel Send => _send;
+
     /// <summary>Módulo de configurações.</summary>
     public SettingsViewModel Settings => _settings;
 
@@ -96,13 +102,16 @@ public partial class MainWindowViewModel : ObservableObject
 
     /// <summary>Seção atual.</summary>
     [ObservableProperty]
-    private AppSection _selectedSection = AppSection.Settings;
+    private AppSection _selectedSection = AppSection.Send;
 
     /// <summary>Quantidade de tarefas na memória.</summary>
     public int JobCount => _jobs.JobCount;
 
     /// <summary>Quantidade de tarefas habilitadas na memória.</summary>
     public int EnabledJobCount => _jobs.EnabledJobCount;
+
+    /// <summary>Envio visível.</summary>
+    public bool IsSendSelected => SelectedSection == AppSection.Send;
 
     /// <summary>Configurações visíveis.</summary>
     public bool IsSettingsSelected => SelectedSection == AppSection.Settings;
@@ -128,6 +137,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         await _catalog.ReloadAsync();
         await _settings.LoadAsync();
+        await _send.LoadAsync();
         await _jobs.LoadAsync();
         await _cloud.LoadAsync();
         await _scheduler.LoadAsync();
@@ -155,6 +165,9 @@ public partial class MainWindowViewModel : ObservableObject
             return;
 
         SelectedSection = value.Section;
+        if (value.Section == AppSection.Send)
+            _ = _send.LoadAsync();
+
         if (value.Section == AppSection.Schedule)
             _ = _scheduler.RefreshStatusAsync();
 
@@ -164,6 +177,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     partial void OnSelectedSectionChanged(AppSection value)
     {
+        OnPropertyChanged(nameof(IsSendSelected));
         OnPropertyChanged(nameof(IsSettingsSelected));
         OnPropertyChanged(nameof(IsJobsSelected));
         OnPropertyChanged(nameof(IsCloudSelected));

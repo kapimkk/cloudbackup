@@ -3,6 +3,7 @@ using CloudBackup.Application.Dtos;
 using CloudBackup.Domain.Abstractions;
 using CloudBackup.Domain.Configuration;
 using CloudBackup.Domain.Database;
+using CloudBackup.Infrastructure.Database;
 using CloudBackup.Infrastructure.GoogleDrive;
 using CloudBackup.Infrastructure.Portability;
 using CloudBackup.UI.Services;
@@ -78,6 +79,22 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private string _targetFolderId = string.Empty;
 
+    /// <summary>Projeto Google Cloud.</summary>
+    [ObservableProperty]
+    private string _projectId = string.Empty;
+
+    /// <summary>E-mail da conta de serviço.</summary>
+    [ObservableProperty]
+    private string _clientEmail = string.Empty;
+
+    /// <summary>Identificador da chave.</summary>
+    [ObservableProperty]
+    private string _privateKeyId = string.Empty;
+
+    /// <summary>Chave privada colada na tela.</summary>
+    [ObservableProperty]
+    private string _privateKey = string.Empty;
+
     /// <summary>pg_dump.</summary>
     [ObservableProperty]
     private string _pgDumpPath = string.Empty;
@@ -130,10 +147,18 @@ public partial class SettingsViewModel : ObservableObject
         _applyingFolder = true;
         TargetFolderId = config.GoogleDrive.TargetFolderId;
         _applyingFolder = false;
-        PgDumpPath = workspace.PgDumpPath;
-        PsqlPath = workspace.PsqlPath;
-        MySqlDumpPath = workspace.MySqlDumpPath;
-        MySqlPath = workspace.MySqlPath;
+        PgDumpPath = string.IsNullOrWhiteSpace(workspace.PgDumpPath) ? DatabaseToolLocator.Locate().PgDumpPath ?? string.Empty : workspace.PgDumpPath;
+        PsqlPath = string.IsNullOrWhiteSpace(workspace.PsqlPath) ? DatabaseToolLocator.Locate().PsqlPath ?? string.Empty : workspace.PsqlPath;
+        MySqlDumpPath = string.IsNullOrWhiteSpace(workspace.MySqlDumpPath) ? DatabaseToolLocator.Locate().MySqlDumpPath ?? string.Empty : workspace.MySqlDumpPath;
+        MySqlPath = string.IsNullOrWhiteSpace(workspace.MySqlPath) ? DatabaseToolLocator.Locate().MySqlPath ?? string.Empty : workspace.MySqlPath;
+        var account = ServiceAccountDocument.TryRead(_paths.ServiceAccountFilePath);
+        if (account is not null)
+        {
+            ProjectId = account.ProjectId;
+            ClientEmail = account.ClientEmail;
+            PrivateKeyId = account.PrivateKeyId;
+            PrivateKey = account.PrivateKey;
+        }
         PostgresHost = workspace.PostgresHost;
         PostgresPort = workspace.PostgresPort;
         PostgresUsername = workspace.PostgresUsername;
@@ -166,6 +191,22 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanEdit))]
     private async Task PickMySqlAsync() => MySqlPath = await PickProgramAsync(MySqlPath);
 
+    /// <summary>Preenche os caminhos encontrados no Windows ou no Linux.</summary>
+    [RelayCommand(CanExecute = nameof(CanEdit))]
+    private void DetectPrograms()
+    {
+        var tools = DatabaseToolLocator.Locate();
+        if (!string.IsNullOrWhiteSpace(tools.PgDumpPath))
+            PgDumpPath = tools.PgDumpPath;
+        if (!string.IsNullOrWhiteSpace(tools.PsqlPath))
+            PsqlPath = tools.PsqlPath;
+        if (!string.IsNullOrWhiteSpace(tools.MySqlDumpPath))
+            MySqlDumpPath = tools.MySqlDumpPath;
+        if (!string.IsNullOrWhiteSpace(tools.MySqlPath))
+            MySqlPath = tools.MySqlPath;
+        _activity.Info("Procura concluída. Salve para gravar os caminhos encontrados.");
+    }
+
     /// <summary>Grava caminhos, PostgreSQL local e os programas usados nos comandos.</summary>
     [RelayCommand(CanExecute = nameof(CanEdit))]
     private async Task SaveAsync()
@@ -187,6 +228,7 @@ public partial class SettingsViewModel : ObservableObject
                 return;
             }
 
+            WriteAccountFile();
             config.GoogleDrive.CredentialsFilePath = StoreCredential(CredentialsFilePath);
             config.GoogleDrive.TargetFolderId = GoogleDriveFolderReference.ExtractFolderId(TargetFolderId);
             TargetFolderId = config.GoogleDrive.TargetFolderId;
@@ -325,5 +367,23 @@ public partial class SettingsViewModel : ObservableObject
         PickPsqlCommand.NotifyCanExecuteChanged();
         PickMySqlDumpCommand.NotifyCanExecuteChanged();
         PickMySqlCommand.NotifyCanExecuteChanged();
+        DetectProgramsCommand.NotifyCanExecuteChanged();
+    }
+
+    private void WriteAccountFile()
+    {
+        var existing = ServiceAccountDocument.TryRead(_paths.ServiceAccountFilePath);
+        var key = string.IsNullOrWhiteSpace(PrivateKey) ? existing?.PrivateKey ?? string.Empty : PrivateKey;
+        if (string.IsNullOrWhiteSpace(ProjectId) && string.IsNullOrWhiteSpace(ClientEmail) && string.IsNullOrWhiteSpace(key))
+            return;
+
+        ServiceAccountDocument.Write(_paths.ServiceAccountFilePath, new ServiceAccountDocument.Fields
+        {
+            ProjectId = ProjectId,
+            ClientEmail = ClientEmail,
+            PrivateKeyId = PrivateKeyId,
+            PrivateKey = key
+        });
+        CredentialsFilePath = "credentials/chaves.json";
     }
 }

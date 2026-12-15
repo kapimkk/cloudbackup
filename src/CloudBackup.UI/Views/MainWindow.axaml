@@ -90,6 +90,9 @@
       </Grid>
 
       <Panel Grid.Row="2" Margin="28,16,28,18">
+        <Panel IsVisible="{Binding IsSendSelected}">
+          <views:SendDeskView DataContext="{Binding Send}"/>
+        </Panel>
         <Panel IsVisible="{Binding IsSettingsSelected}">
           <views:SettingsView DataContext="{Binding Settings}"/>
         </Panel>

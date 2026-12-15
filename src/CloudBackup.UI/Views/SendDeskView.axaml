@@ -1,0 +1,89 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CloudBackup.UI.ViewModels"
+             x:Class="CloudBackup.UI.Views.SendDeskView"
+             x:Name="SendRoot"
+             x:DataType="vm:SendDeskViewModel">
+  <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="14">
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <TextBlock Text="Enviar agora" FontWeight="SemiBold" FontSize="16"/>
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Escolha pastas ou arquivos e envie. O ZIP nasce em backup/pendentes e, depois do Drive, vai para backup/enviados."/>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Content="Adicionar pasta" Command="{Binding AddFoldersCommand}"/>
+              <Button Content="Adicionar arquivo" Command="{Binding AddFilesCommand}"/>
+            </StackPanel>
+            <ItemsControl ItemsSource="{Binding SelectedPaths}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,6">
+                    <TextBlock Classes="mono" Text="{Binding}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    <Button Grid.Column="1" Margin="8,0,0,0" Content="Tirar"
+                            Command="{Binding #SendRoot.((vm:SendDeskViewModel)DataContext).RemovePathCommand}"
+                            CommandParameter="{Binding}"/>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Classes="primary" HorizontalAlignment="Left" Content="Enviar para o Drive" Command="{Binding SendSelectionCommand}"/>
+          </StackPanel>
+        </Border>
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <TextBlock Text="PostgreSQL local" FontWeight="SemiBold" FontSize="16"/>
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="O pg_dump e o psql são procurados no Windows e no Linux. O dump usa o host, a porta, o usuário e a senha da aba Configurações e envia todos os bancos de usuário."/>
+            <Button Classes="primary" HorizontalAlignment="Left" Content="Gerar dump e enviar" Command="{Binding SendPostgresCommand}"/>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+
+    <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="14">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Text="Controle" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/>
+          <Button Content="Atualizar" Command="{Binding RefreshCommand}"/>
+        </StackPanel>
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="field-label" Text="Pasta backup"/>
+            <TextBox Classes="mono" Text="{Binding BackupDirectory}" IsReadOnly="True"/>
+            <TextBlock Text="Pendente para enviar" FontWeight="SemiBold"/>
+            <Button Classes="primary" HorizontalAlignment="Left" Content="Enviar pendentes" Command="{Binding SendPendingCommand}"/>
+            <TextBlock Classes="muted" Text="Nada pendente." IsVisible="{Binding !HasPending}"/>
+            <ItemsControl ItemsSource="{Binding Pending}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:DeskRow">
+                  <StackPanel Margin="0,0,0,10">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                    <TextBlock Classes="muted" Text="{Binding Detail}" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Atualizado no Drive" FontWeight="SemiBold"/>
+            <TextBlock Classes="muted" Text="Nenhum envio confirmado ainda." IsVisible="{Binding !HasUpdated}"/>
+            <ItemsControl ItemsSource="{Binding Updated}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:DeskRow">
+                  <StackPanel Margin="0,0,0,10">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                    <TextBlock Classes="muted" Text="{Binding Detail}" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

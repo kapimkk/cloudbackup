@@ -165,6 +165,7 @@ public sealed class DatabaseBackupStrategy(
         }
 
         var parsed = CommandLineParser.Parse(command);
+        parsed = parsed with { FileName = DatabaseToolLocator.ResolveExecutable(parsed.FileName) };
         await logger.LogInformationAsync(
                 $"Dump '{template.EngineKey}' do banco '{databaseName}' na tarefa '{job.Name}' iniciado.",
                 cancellationToken)

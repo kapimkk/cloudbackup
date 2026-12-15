@@ -48,6 +48,7 @@ public sealed class DatabaseDiscoveryService(
 
         var environment = BuildEnvironment(template, values, config);
         var parsed = CommandLineParser.Parse(command);
+        parsed = parsed with { FileName = DatabaseToolLocator.ResolveExecutable(parsed.FileName) };
 
         ProcessResult result;
         try

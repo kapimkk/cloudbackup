@@ -33,6 +33,12 @@ public sealed class PortablePaths
     /// <summary>Pasta das credenciais copiadas para junto do executável.</summary>
     public const string CredentialsDirectoryName = "credentials";
 
+    /// <summary>Pasta de backup na raiz, com o que falta enviar e o que já foi.</summary>
+    public const string BackupDirectoryName = "backup";
+
+    /// <summary>Nome do controle de envio.</summary>
+    public const string TransferLedgerFileName = "ledger.json";
+
     /// <summary>
     /// Resolve a pasta portátil do processo atual.
     /// O host <c>dotnet</c> e o <c>testhost</c> usam <see cref="AppContext.BaseDirectory"/>.
@@ -95,6 +101,21 @@ public sealed class PortablePaths
 
     /// <summary>Pasta credentials na raiz portátil.</summary>
     public string CredentialsDirectory => Path.Combine(RootDirectory, CredentialsDirectoryName);
+
+    /// <summary>Pasta backup na raiz portátil.</summary>
+    public string BackupDirectory => Path.Combine(RootDirectory, BackupDirectoryName);
+
+    /// <summary>Arquivos ainda não confirmados no Drive.</summary>
+    public string PendingDirectory => Path.Combine(BackupDirectory, "pendentes");
+
+    /// <summary>Arquivos já enviados.</summary>
+    public string SentDirectory => Path.Combine(BackupDirectory, "enviados");
+
+    /// <summary>Controle do que está pendente e do que já foi enviado.</summary>
+    public string TransferLedgerFilePath => Path.Combine(BackupDirectory, TransferLedgerFileName);
+
+    /// <summary>JSON da conta de serviço gerado pela tela.</summary>
+    public string ServiceAccountFilePath => Path.Combine(CredentialsDirectory, "chaves.json");
 
     private static bool IsApplicationExecutable(string? processPath)
     {

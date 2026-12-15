@@ -27,8 +27,19 @@
 
       <Border Classes="card">
         <StackPanel Spacing="10">
-          <TextBlock Text="Google Drive" FontWeight="SemiBold" FontSize="16"/>
-          <TextBlock Classes="field-label" Text="Arquivo de credenciais (chaves.json)"/>
+          <TextBlock Text="Conta Google" FontWeight="SemiBold" FontSize="16"/>
+          <TextBlock Classes="muted" TextWrapping="Wrap"
+                     Text="Preencha aqui. O aplicativo grava credentials/chaves.json. Não é preciso abrir o arquivo."/>
+          <TextBlock Classes="field-label" Text="Projeto"/>
+          <TextBox Text="{Binding ProjectId, Mode=TwoWay}" Watermark="meu-projeto"/>
+          <TextBlock Classes="field-label" Text="E-mail da conta de serviço"/>
+          <TextBox Text="{Binding ClientEmail, Mode=TwoWay}" Watermark="backup@meu-projeto.iam.gserviceaccount.com"/>
+          <TextBlock Classes="field-label" Text="ID da chave"/>
+          <TextBox Text="{Binding PrivateKeyId, Mode=TwoWay}"/>
+          <TextBlock Classes="field-label" Text="Chave privada"/>
+          <TextBox Text="{Binding PrivateKey, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="96"
+                   Watermark="Cole da linha BEGIN PRIVATE KEY até END PRIVATE KEY"/>
+          <TextBlock Classes="field-label" Text="Ou escolha um JSON já baixado"/>
           <Grid ColumnDefinitions="*,Auto">
             <TextBox Classes="mono" Text="{Binding CredentialsFilePath, Mode=TwoWay}" Watermark="chaves.json"/>
             <Button Grid.Column="1" Margin="8,0,0,0" Content="Escolher..." Command="{Binding PickCredentialsCommand}"/>
@@ -42,7 +53,10 @@
 
       <Border Classes="card">
         <StackPanel Spacing="10">
-          <TextBlock Text="Programas" FontWeight="SemiBold" FontSize="16"/>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="Programas" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/>
+            <Button Content="Detectar no sistema" Command="{Binding DetectProgramsCommand}"/>
+          </StackPanel>
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="Deixe em branco para usar o programa que estiver no PATH. Se escolher um arquivo, o comando passa a usar esse caminho."/>
           <TextBlock Classes="field-label" Text="pg_dump"/>

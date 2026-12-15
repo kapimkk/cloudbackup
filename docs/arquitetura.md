@@ -47,6 +47,7 @@ Os dois modos registram:
 - `IGoogleDriveAuthProvider` → `GoogleDriveAuthProvider`
 - `IBackupStrategy` → `FilesBackupStrategy` e `DatabaseBackupStrategy`
 - `IDatabaseDiscoveryService` → `DatabaseDiscoveryService`
+- `IDriveDeskService` → `DriveDeskService`
 - `IBackupOrchestrator` → `BackupOrchestrator`
 - casos de uso de carregar e salvar configuração e de ler os modelos
 
@@ -56,7 +57,7 @@ O modo headless acrescenta `ConsoleLoggerService` e publica `ILoggerService` com
 
 ## Persistência
 
-`PortablePaths` escolhe a pasta do executável quando `Environment.ProcessPath` é o `CloudBackup`, e `AppContext.BaseDirectory` quando o processo é o host `dotnet` ou o `testhost`. Assim a publicação de arquivo único não grava `config.json` na pasta temporária das bibliotecas nativas. Credenciais copiadas pelo painel vão para `credentials/` com caminho relativo.
+`PortablePaths` escolhe a pasta do executável quando `Environment.ProcessPath` é o `CloudBackup.UI`, e `AppContext.BaseDirectory` quando o processo é o host `dotnet` ou o `testhost`. Assim a publicação de arquivo único não grava `config.json` na pasta temporária das bibliotecas nativas. Credenciais copiadas pelo painel vão para `credentials/` com caminho relativo. A pasta `backup` (`pendentes`, `enviados` e `ledger.json`) fica na mesma raiz.
 
 `JsonFileStore` lê com nomes de propriedade sem diferenciar maiúsculas e grava indentado, em camelCase, com os enums no nome do C#. Acentos não são escapados como `\uXXXX`, para o arquivo continuar legível. Aspas dentro de um comando continuam escapadas porque o JSON exige.
 
@@ -80,7 +81,13 @@ A janela usa Fluent Theme escuro e MVVM com CommunityToolkit.Mvvm 8.4, no format
 
 O botão **Testar tarefas habilitadas** chama `IBackupOrchestrator.RunAsync(null)` em segundo plano. Na seção Google Drive, **Testar conexão com o Google Drive** e **Autorizar conta OAuth** usam a configuração já gravada.
 
-O painel tem quatro módulos registrados no DI: `JobsViewModel`, `CloudConfigViewModel`, `SchedulerViewModel` e `LogsViewModel`. A janela só navega e dispara **Executar backups habilitados agora**. Cada módulo grava a própria seção do `config.json` depois de reler o disco, para não apagar o que outra tela já salvou. Backup, teste de conexão e registro no sistema rodam em segundo plano; a barra superior mostra sucesso ou erro e uma barra de progresso indeterminada.
+O painel registra `SendDeskViewModel`, `SettingsViewModel`, `JobsViewModel`, `CloudConfigViewModel`, `SchedulerViewModel` e `LogsViewModel`. A janela só navega e dispara **Executar backups habilitados agora**. Cada módulo grava a própria seção do `config.json` depois de reler o disco, para não apagar o que outra tela já salvou. Backup, teste de conexão e registro no sistema rodam em segundo plano; a barra superior mostra sucesso ou erro e uma barra de progresso indeterminada.
+
+A aba **Envio** usa `DriveDeskService`. Pastas e arquivos viram um ZIP em `backup/pendentes`. O PostgreSQL local é descoberto e despejado com os dados de `WorkspaceSettings`, e o artefato também entra nessa pasta. O envio chama `UploadAsync` e, em seguida, a retenção. Sucesso move o arquivo para `backup/enviados` e marca o item em `backup/ledger.json`. Falha deixa o arquivo em `pendentes`. A lista **Atualizado no Drive** mostra o que o controle já confirmou. Uma seleção de arquivos com a mesma impressão (caminho, tamanho e data) não sobe de novo. O dump do PostgreSQL sobe a cada clique, porque o conteúdo do banco pode ter mudado.
+
+`DatabaseToolLocator` escolhe o `bin` de versão mais alta. No Windows procura `Program Files\PostgreSQL\{versão}\bin` e pastas MySQL ou MariaDB em Program Files. No Linux procura `/usr/lib/postgresql/{versão}/bin`, `/usr/lib64/postgresql`, `/usr/pgsql-{versão}/bin`, `/usr/local/pgsql/bin`, `/usr/bin` e `/usr/local/bin`. `DatabaseBackupStrategy` e `DatabaseDiscoveryService` trocam um nome solto (`pg_dump`, `psql`, `mysqldump`, `mysql`) por esse caminho. Um caminho já absoluto permanece.
+
+A conta de serviço é editada na aba Configurações. `ServiceAccountDocument` grava `credentials/chaves.json` no formato do Google. A chave privada não entra no `config.json`. O ícone do executável Windows é `Assets/app.ico`.
 
 A seção de agendamento mostra `ScheduleStatusInfo`. **Configurar no agendador do sistema** grava a preferência e chama `RegisterOrUpdateScheduleAsync`. Se `PathMismatchWarning` estiver ligado, **Atualizar caminho no agendador** faz o mesmo com o executável atual. **Remover agendamento automático** chama `UnregisterScheduleAsync`. A consulta de estado não marca a janela como ocupada.
 
