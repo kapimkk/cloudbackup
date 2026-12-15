@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\CloudBackup.Application\CloudBackup.Application.csproj" />
+    <ProjectReference Include="..\..\src\CloudBackup.UI\CloudBackup.UI.csproj" />
     <ProjectReference Include="..\..\src\CloudBackup.Infrastructure\CloudBackup.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\CloudBackup.Domain\CloudBackup.Domain.csproj" />
   </ItemGroup>

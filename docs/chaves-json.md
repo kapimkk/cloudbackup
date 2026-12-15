@@ -1,4 +1,6 @@
-# Preencher a conta Google
+# Preencher a conta de serviço
+
+Este arquivo só vale quando o Google Cloud deixa criar a chave JSON. Se a tela disser que a criação está desativada e citar `iam.disableServiceAccountKeyCreation`, use o OAuth descrito em `docs/conta-google.md`.
 
 O arquivo `credentials/chaves.json` fica ao lado do executável. Não edite esse arquivo à mão. Na aba **Configurações**, bloco **Conta Google**, preencha os campos e clique em **Salvar configurações**.
 

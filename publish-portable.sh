@@ -24,6 +24,7 @@ publish_portable() {
     cp "$ROOT/samples/db_commands.example.json" "$output/db_commands.json"
     cp "$ROOT/packaging/README-PORTABLE.txt" "$output/README-PORTABLE.txt"
     cp "$ROOT/docs/chaves-json.md" "$output/chaves-json.md"
+    cp "$ROOT/docs/conta-google.md" "$output/conta-google.md"
 }
 
 publish_portable win-x64

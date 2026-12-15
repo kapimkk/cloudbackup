@@ -92,6 +92,7 @@ public partial class CloudConfigViewModel : ObservableObject
         if (config is null)
         {
             HasLoaded = false;
+            RefreshCommands();
             _activity.Error(error ?? "Não foi possível carregar o Google Drive.");
             return;
         }
@@ -103,6 +104,7 @@ public partial class CloudConfigViewModel : ObservableObject
         _applyingFolder = false;
         HasLoaded = true;
         HasConnectionResult = false;
+        RefreshCommands();
     }
 
     /// <summary>Escolhe o JSON e, se marcado, copia para a pasta portátil.</summary>
@@ -132,16 +134,76 @@ public partial class CloudConfigViewModel : ObservableObject
     {
         try
         {
-            if (!string.IsNullOrWhiteSpace(CredentialsFilePath))
-                CredentialsFilePath = NormalizeCredential(CredentialsFilePath);
-
             _activity.IsRunning = true;
             _activity.Info("Salvando o Google Drive em config.json...");
+            if (await PersistFormAsync())
+                _activity.Success("Configuração do Google Drive gravada.");
+        }
+        finally
+        {
+            _activity.IsRunning = false;
+        }
+    }
+
+    /// <summary>Grava o formulário e abre o navegador no OAuth, ou confere a conta de serviço.</summary>
+    [RelayCommand(CanExecute = nameof(CanEdit))]
+    private async Task AuthorizeAsync()
+    {
+        await RunSavedCloudAsync(
+            "Salvando e autorizando a conta Google...",
+            async () =>
+            {
+                var result = await _cloud.AuthorizeAccountAsync();
+                return (result.Success, result.Message);
+            });
+    }
+
+    /// <summary>Grava o formulário e testa a credencial e a pasta.</summary>
+    [RelayCommand(CanExecute = nameof(CanEdit))]
+    private async Task TestConnectionAsync()
+    {
+        await RunSavedCloudAsync(
+            "Salvando e testando a conexão com o Google Drive...",
+            async () =>
+            {
+                var result = await _cloud.TestConnectionAsync();
+                var message = result.IsValid
+                    ? "Conectado como " + result.AccountEmail + "."
+                    : string.IsNullOrWhiteSpace(result.ErrorMessage)
+                        ? "A conexão com o Google Drive falhou."
+                        : result.ErrorMessage;
+                return (result.IsValid, message);
+            });
+    }
+
+    /// <summary>
+    /// Grava o que está na tela antes de falar com o Google.
+    /// Testar e autorizar usam o config.json, então o formulário precisa estar no disco.
+    /// </summary>
+    private async Task<bool> PersistFormAsync()
+    {
+        if (string.IsNullOrWhiteSpace(CredentialsFilePath))
+        {
+            _activity.Error("Escolha o arquivo JSON da credencial antes de continuar.");
+            return false;
+        }
+
+        try
+        {
+            var prepared = NormalizeCredential(CredentialsFilePath);
+            var absolute = ResolveExisting(prepared);
+            if (!File.Exists(absolute))
+            {
+                _activity.Error("Não encontrei o arquivo de credenciais: " + prepared.Trim());
+                return false;
+            }
+
+            CredentialsFilePath = prepared;
             var (config, error) = await _store.LoadAsync();
             if (config is null)
             {
                 _activity.Error(error ?? "Não foi possível reler config.json.");
-                return;
+                return false;
             }
 
             config.GoogleDrive.AuthType = SelectedAuthType.Value;
@@ -151,14 +213,41 @@ public partial class CloudConfigViewModel : ObservableObject
             var saved = await _store.SaveAsync(config);
             if (!saved.Success)
             {
-                _activity.Error(saved.Message);
-                return;
+                _activity.Error(string.IsNullOrWhiteSpace(saved.Message) ? "Não foi possível gravar config.json." : saved.Message);
+                return false;
             }
 
             HasLoaded = true;
-            _activity.Success("Configuração do Google Drive gravada.");
+            return true;
         }
         catch (Exception exception) when (exception is BackupExecutionException or IOException or UnauthorizedAccessException)
+        {
+            _activity.Error(exception.Message);
+            return false;
+        }
+    }
+
+    private async Task RunSavedCloudAsync(string start, Func<Task<(bool Success, string Message)>> action)
+    {
+        try
+        {
+            _activity.IsRunning = true;
+            _activity.Info(start);
+            HasConnectionResult = false;
+            if (!await PersistFormAsync())
+                return;
+
+            var result = await action();
+            if (result.Success)
+                _activity.Success(result.Message);
+            else
+                _activity.Error(result.Message);
+        }
+        catch (OperationCanceledException)
+        {
+            _activity.Error("Operação do Google Drive cancelada.");
+        }
+        catch (Exception exception)
         {
             _activity.Error(exception.Message);
         }
@@ -166,39 +255,6 @@ public partial class CloudConfigViewModel : ObservableObject
         {
             _activity.IsRunning = false;
         }
-    }
-
-    /// <summary>Abre o navegador no OAuth ou confere a chave da conta de serviço.</summary>
-    [RelayCommand(CanExecute = nameof(CanUseCloud))]
-    private async Task AuthorizeAsync()
-    {
-        await RunCloudAsync(
-            "Autorizando a conta gravada em config.json...",
-            async () =>
-            {
-                var result = await _cloud.AuthorizeAccountAsync();
-                return (result.Success, result.Message);
-            });
-    }
-
-    /// <summary>Testa a credencial e a pasta já gravadas.</summary>
-    [RelayCommand(CanExecute = nameof(CanUseCloud))]
-    private async Task TestConnectionAsync()
-    {
-        await RunCloudAsync(
-            "Testando a conexão gravada em config.json...",
-            async () =>
-            {
-                var result = await _cloud.TestConnectionAsync();
-                HasConnectionResult = true;
-                ConnectionSucceeded = result.IsValid;
-                ConnectionDetail = result.IsValid
-                    ? "Conectado como " + result.AccountEmail + "."
-                    : string.IsNullOrWhiteSpace(result.ErrorMessage)
-                        ? "A conexão com o Google Drive falhou."
-                        : result.ErrorMessage;
-                return (result.IsValid, ConnectionDetail);
-            });
     }
 
     partial void OnHasConnectionResultChanged(bool value) => OnPropertyChanged(nameof(ConnectionFailed));
@@ -228,35 +284,12 @@ public partial class CloudConfigViewModel : ObservableObject
 
     private bool CanEdit() => HasLoaded && _activity.IsIdle;
 
-    private bool CanUseCloud() => CanEdit() && !string.IsNullOrWhiteSpace(CredentialsFilePath);
-
-    private async Task RunCloudAsync(string start, Func<Task<(bool Success, string Message)>> action)
+    private void RefreshCommands()
     {
-        try
-        {
-            _activity.IsRunning = true;
-            _activity.Info(start);
-            var result = await action();
-            if (result.Success)
-                _activity.Success(result.Message);
-            else
-                _activity.Error(result.Message);
-        }
-        catch (OperationCanceledException)
-        {
-            _activity.Error("Operação do Google Drive cancelada.");
-        }
-        catch (Exception exception)
-        {
-            HasConnectionResult = true;
-            ConnectionSucceeded = false;
-            ConnectionDetail = exception.Message;
-            _activity.Error(exception.Message);
-        }
-        finally
-        {
-            _activity.IsRunning = false;
-        }
+        SaveCommand.NotifyCanExecuteChanged();
+        PickCredentialsCommand.NotifyCanExecuteChanged();
+        AuthorizeCommand.NotifyCanExecuteChanged();
+        TestConnectionCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnCredentialsFilePathChanged(string value)
@@ -294,9 +327,6 @@ public partial class CloudConfigViewModel : ObservableObject
         if (args.PropertyName != nameof(UiActivity.IsRunning))
             return;
 
-        SaveCommand.NotifyCanExecuteChanged();
-        PickCredentialsCommand.NotifyCanExecuteChanged();
-        AuthorizeCommand.NotifyCanExecuteChanged();
-        TestConnectionCommand.NotifyCanExecuteChanged();
+        RefreshCommands();
     }
 }

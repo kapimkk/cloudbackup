@@ -42,7 +42,8 @@ tests/
 samples/                        exemplos de config.json e db_commands.json
 packaging/                      guia curto copiado para a pasta publicada
 docs/arquitetura.md
-docs/chaves-json.md             de onde copiar projeto, e-mail, ID da chave e chave privada
+docs/chaves-json.md             campos da conta de serviço
+docs/conta-google.md            OAuth, chave bloqueada e erro org_internal
 ```
 
 Regra de dependência:
@@ -73,7 +74,7 @@ O duplo clique abre só a janela, na aba **Envio**. A barra superior mostra o es
 - **Envio:** escolhe pastas ou arquivos no Windows ou no Linux e envia ao Drive. **Gerar dump e enviar** localiza `pg_dump` e `psql`, gera o dump do PostgreSQL local (host, porta, usuário e senha da aba Configurações) e envia os bancos de usuário. Um banco que falha fica avisado, com o nome e o motivo, e os outros seguem. A pasta `backup` nasce na raiz do executável: `backup/pendentes` guarda o que ainda não foi, `backup/enviados` guarda o que já saiu, e `backup/ledger.json` separa as listas **Pendente para enviar** e **Atualizado no Drive**. Uma seleção de arquivos que não mudou não é enviada de novo.
 - **Configurações:** pasta do aplicativo, conta Google, ID da pasta do Drive, caminhos de `pg_dump`, `psql`, `mysqldump` e `mysql`, e o PostgreSQL local. Projeto, e-mail, ID da chave e chave privada são preenchidos na tela; ao salvar, o aplicativo grava `credentials/chaves.json`. A origem desses quatro campos está em `docs/chaves-json.md`. **Detectar no sistema** procura os programas nas pastas padrão do Windows (`Program Files\PostgreSQL\{versão}\bin` e instalações MySQL) e do Linux (`/usr/lib/postgresql/{versão}/bin`, `/usr/bin` e equivalentes). Salvar grava o `config.json`, aplica host, porta, usuário e senha nas tarefas PostgreSQL e atualiza o programa usado nos comandos.
 - **Tarefas:** lista com tipo, interruptor e **Executar**. O formulário troca entre arquivos e banco. Pastas e arquivos entram pelo seletor do sistema. O banco usa os motores de `db_commands.json`, lista os bancos do servidor e aceita vários de uma vez, ou todos os que existirem na hora do backup. A prévia do comando mascara a senha. **Salvar tarefas** grava só essa seção. Se o comando ainda for só `pg_dump` ou `psql`, a execução troca pelo caminho encontrado no sistema.
-- **Google Drive:** conta de serviço ou OAuth, com texto de ajuda. **Escolher JSON** pode copiar a chave para `credentials/` e guardar o caminho relativo. Um link de pasta do Drive é reduzido ao ID. **Testar conexão** e **Autorizar OAuth no navegador** usam o que já está gravado.
+- **Google Drive:** quarto item da coluna esquerda. Conta de serviço ou OAuth. **Escolher JSON** copia o arquivo para `credentials/` e guarda o caminho relativo. Um link de pasta do Drive, inclusive `/drive/u/0/folders/`, é reduzido ao ID. **Testar conexão** e **Autorizar OAuth no navegador** gravam o formulário antes de falar com o Google. O aviso aparece uma vez, na barra de cima. O passo a passo, a chave bloqueada pela organização e o erro `org_internal` estão em `docs/conta-google.md`.
 - **Agendamento:** mostra o agendador do sistema. Se a pasta foi movida, o aviso **Atualizar caminho no agendador** regrava a tarefa. **Configurar no agendador do sistema** salva a preferência e registra. **Remover agendamento automático** tira só a tarefa do sistema.
 - **Registros:** log do dia, com rolagem para o fim, **Atualizar log**, **Abrir pasta portátil** e **Recarregar modelos** para um `db_commands.json` editado à mão.
 
@@ -169,7 +170,7 @@ A senha do banco fica em texto no `config.json`. É uma escolha desta fase, para
 
 - A senha não entra no log. No PostgreSQL ela vai em `PGPASSWORD`; no MySQL, em `MYSQL_PWD`. O processo é iniciado sem shell (`UseShellExecute = false`).
 - Arquivo bloqueado por outro programa é ignorado, com aviso, em vez de derrubar o ZIP inteiro. Se nenhum arquivo puder ser lido, a tarefa falha.
-- A chave da conta de serviço e o `client_secret.json` ficam no caminho informado em `config.json`, relativo à pasta do executável ou absoluto. O token OAuth fica só em `tokens/`.
+- A chave da conta de serviço e o `client_secret.json` ficam no caminho informado em `config.json`, relativo à pasta do executável ou absoluto. O token OAuth fica só em `tokens/`. Com o app OAuth em **Testing**, o Google expira essa autorização em 7 dias.
 - No `--run`, se o OAuth ainda não tiver refresh token, a execução para com a mensagem `OAuth token not found. Open the application in GUI mode once to authorize your Google account.` O navegador não abre nesse modo.
 - No Linux, a gravação do JSON tenta deixar o arquivo só com leitura e escrita do usuário (`0600`). Se o sistema de arquivos não permitir, o JSON ainda é gravado.
 

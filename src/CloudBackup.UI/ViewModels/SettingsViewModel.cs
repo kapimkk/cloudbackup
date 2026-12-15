@@ -138,6 +138,7 @@ public partial class SettingsViewModel : ObservableObject
         if (config is null)
         {
             HasLoaded = false;
+            RefreshCommands();
             _activity.Error(error ?? "Não foi possível carregar as configurações.");
             return;
         }
@@ -164,6 +165,7 @@ public partial class SettingsViewModel : ObservableObject
         PostgresUsername = workspace.PostgresUsername;
         PostgresPassword = workspace.PostgresPassword;
         HasLoaded = true;
+        RefreshCommands();
     }
 
     /// <summary>Escolhe o JSON da conta.</summary>
@@ -361,6 +363,11 @@ public partial class SettingsViewModel : ObservableObject
         if (args.PropertyName != nameof(UiActivity.IsRunning))
             return;
 
+        RefreshCommands();
+    }
+
+    private void RefreshCommands()
+    {
         SaveCommand.NotifyCanExecuteChanged();
         PickCredentialsCommand.NotifyCanExecuteChanged();
         PickPgDumpCommand.NotifyCanExecuteChanged();

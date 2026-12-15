@@ -168,6 +168,12 @@ public partial class MainWindowViewModel : ObservableObject
         if (value.Section == AppSection.Send)
             _ = _send.LoadAsync();
 
+        if (value.Section == AppSection.Settings)
+            _ = _settings.LoadAsync();
+
+        if (value.Section == AppSection.GoogleDrive)
+            _ = _cloud.LoadAsync();
+
         if (value.Section == AppSection.Schedule)
             _ = _scheduler.RefreshStatusAsync();
 
