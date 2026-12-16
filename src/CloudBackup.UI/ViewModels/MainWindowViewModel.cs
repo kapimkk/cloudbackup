@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using CloudBackup.Infrastructure.Portability;
 using CloudBackup.UI.Hosting;
+using CloudBackup.UI.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -13,6 +14,7 @@ public partial class MainWindowViewModel : ObservableObject
 {
     private readonly HomeViewModel _home;
     private readonly HelpViewModel _help;
+    private readonly UpdateViewModel _update;
     private readonly RestoreViewModel _restore;
     private readonly LogCleanupViewModel _cleanup;
     private readonly SendDeskViewModel _send;
@@ -26,11 +28,13 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly UiActivity _activity;
     private readonly StartupState _startup;
     private readonly PortablePaths _paths;
+    private readonly IDesktopInteraction _updateDesktop;
 
     /// <summary>Cria a casca com os quatro módulos.</summary>
     public MainWindowViewModel(
         HomeViewModel home,
         HelpViewModel help,
+        UpdateViewModel update,
         RestoreViewModel restore,
         LogCleanupViewModel cleanup,
         SendDeskViewModel send,
@@ -43,10 +47,13 @@ public partial class MainWindowViewModel : ObservableObject
         BackupRunController runner,
         UiActivity activity,
         StartupState startup,
-        PortablePaths paths)
+        PortablePaths paths,
+        IDesktopInteraction desktop)
     {
+        _updateDesktop = desktop;
         _home = home;
         _help = help;
+        _update = update;
         _restore = restore;
         _cleanup = cleanup;
         _send = send;
@@ -65,6 +72,13 @@ public partial class MainWindowViewModel : ObservableObject
         SelectedNavigation = Sections[0];
         _home.NavigateRequested += (_, section) => NavigateTo(section);
         _help.NavigateRequested += (_, section) => NavigateTo(section);
+        _update.ConfirmCloseAsync = ConfirmCloseForUpdateAsync;
+        _update.AvailabilityChanged += (_, available) =>
+        {
+            var item = Sections.FirstOrDefault(candidate => candidate.Section == AppSection.Update);
+            if (item is not null)
+                item.Badge = available ? "Nova" : null;
+        };
         _home.PropertyChanged += (_, _) => RefreshStepStatus();
         _activity.PropertyChanged += (_, args) =>
         {
@@ -94,6 +108,42 @@ public partial class MainWindowViewModel : ObservableObject
 
     /// <summary>Módulo de ajuda.</summary>
     public HelpViewModel Help => _help;
+
+    /// <summary>Atualização do sistema.</summary>
+    public UpdateViewModel Update => _update;
+
+    /// <summary>Atualizar visível.</summary>
+    public bool IsUpdateSelected => SelectedSection == AppSection.Update;
+
+    /// <summary>O fechamento já foi confirmado (pela atualização); a janela não pergunta de novo.</summary>
+    public bool SkipClosePrompt { get; private set; }
+
+    private async Task<bool> ConfirmCloseForUpdateAsync()
+    {
+        var unsaved = UnsavedEditors();
+        if (unsaved.Count > 0)
+        {
+            var names = string.Join(", ", unsaved.Select(editor => editor.SectionName));
+            var choice = await _updateDesktop.ChooseAsync(
+                "Alterações não salvas",
+                "Há alterações não salvas em: " + names + ". O programa vai fechar para atualizar.",
+                ["Salvar e atualizar", "Atualizar sem salvar", "Voltar"]);
+            if (choice == 2 || choice < 0)
+                return false;
+
+            if (choice == 0)
+            {
+                foreach (var editor in unsaved)
+                {
+                    if (!await editor.SaveChangesAsync())
+                        return false;
+                }
+            }
+        }
+
+        SkipClosePrompt = true;
+        return true;
+    }
 
     /// <summary>Ajuda visível.</summary>
     public bool IsHelpSelected => SelectedSection == AppSection.Help;
@@ -223,6 +273,7 @@ public partial class MainWindowViewModel : ObservableObject
         await _cleanup.LoadAsync();
         await _logs.RefreshLogsAsync();
         _home.Refresh();
+        _update.AnnounceFinishedUpdate();
 
         if (!string.IsNullOrWhiteSpace(_catalog.Error) && _activity.Kind != NoticeKind.Error)
             _activity.Error(_catalog.Error);
@@ -230,6 +281,9 @@ public partial class MainWindowViewModel : ObservableObject
             _activity.Info(_home.AllDone
                 ? "Pronto. Os backups ligados rodam no horário agendado."
                 : "Bem-vindo. Siga os passos da tela Início para deixar o backup automático.");
+
+        // Consulta o GitHub em segundo plano; sem internet, só a tela Atualizar sistema mostra o erro.
+        _ = _update.CheckInBackgroundAsync();
     }
 
     /// <summary>Salva as tarefas da tela e executa as habilitadas.</summary>
@@ -286,6 +340,7 @@ public partial class MainWindowViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(IsHomeSelected));
         OnPropertyChanged(nameof(IsHelpSelected));
+        OnPropertyChanged(nameof(IsUpdateSelected));
         OnPropertyChanged(nameof(IsRestoreSelected));
         OnPropertyChanged(nameof(IsCleanupSelected));
         OnPropertyChanged(nameof(IsSendSelected));

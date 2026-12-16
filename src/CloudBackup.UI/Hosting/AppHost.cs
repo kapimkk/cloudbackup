@@ -1,3 +1,4 @@
+using CloudBackup.Infrastructure.Updates;
 using CloudBackup.Application.Orchestration;
 using CloudBackup.Application.UseCases;
 using CloudBackup.Domain.Abstractions;
@@ -73,6 +74,9 @@ internal static class AppHost
             provider.GetRequiredService<ILoggerService>(),
             ScheduleProfile.LogCleanup)));
         services.AddSingleton<LogCleanupService>();
+        services.AddSingleton(provider => new UpdateService(
+            provider.GetRequiredService<PortablePaths>(),
+            provider.GetRequiredService<ILoggerService>()));
         services.AddSingleton<SystemNotifier>();
         services.AddSingleton<IDatabaseDiscoveryService, DatabaseDiscoveryService>();
         services.AddSingleton<IDriveDeskService, DriveDeskService>();
@@ -103,6 +107,7 @@ internal static class AppHost
             services.AddSingleton<SchedulerViewModel>();
             services.AddSingleton<HomeViewModel>();
             services.AddSingleton<HelpViewModel>();
+            services.AddSingleton<UpdateViewModel>();
             services.AddSingleton<RestoreViewModel>();
             services.AddSingleton<LogCleanupViewModel>();
             services.AddSingleton<MainWindowViewModel>();

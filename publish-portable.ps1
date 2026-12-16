@@ -1,4 +1,13 @@
 ﻿# Publica as pastas portáteis. No Windows, assina o executável e grava SHA256SUMS.txt.
+#   .\publish-portable.ps1                 pastas em dist\ (uso local, preserva dados do usuário)
+#   .\publish-portable.ps1 -Package        também gera os pacotes de release em release\
+#   .\publish-portable.ps1 -NoSign         não assina (o GitHub Actions usa isto sem certificado)
+# Assinatura no CI: defina os segredos CODESIGN_PFX_BASE64 e CODESIGN_PASSWORD.
+param(
+    [switch]$Package,
+    [switch]$NoSign
+)
+
 $ErrorActionPreference = "Stop"
 
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -183,13 +192,57 @@ if (-not (Test-Path -LiteralPath $Executable)) {
 Copy-Item (Join-Path $Root "packaging\verify-and-trust.ps1") (Join-Path $WindowsOutput "verify-and-trust.ps1") -Force
 Copy-Item (Join-Path $Root "packaging\trust-this-pc.bat") (Join-Path $WindowsOutput "trust-this-pc.bat") -Force
 
-$Certificate = Get-OrCreateCodeSigningCertificate
-$Security = Join-Path $WindowsOutput "security"
-New-Item -ItemType Directory -Force -Path $Security | Out-Null
-Export-Certificate -Cert $Certificate -FilePath (Join-Path $Security "CloudBackupTrustedCert.cer") -Type CERT | Out-Null
-$signature = Sign-PortableExecutable -Path $Executable -Certificate $Certificate
-Write-Sha256Sums -Output $WindowsOutput
+$Certificate = $null
+if (-not [string]::IsNullOrWhiteSpace($env:CODESIGN_PFX_BASE64)) {
+    # Certificado vindo de um segredo do GitHub. Nunca fica gravado no repositório.
+    $pfxBytes = [Convert]::FromBase64String($env:CODESIGN_PFX_BASE64)
+    $Certificate = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2(
+        $pfxBytes, $env:CODESIGN_PASSWORD,
+        [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::Exportable)
+}
+elseif (-not $NoSign) {
+    $Certificate = Get-OrCreateCodeSigningCertificate
+}
 
-Write-Host "Assinatura: $($signature.Status)"
-Write-Host $signature.StatusMessage
+if ($null -ne $Certificate) {
+    $Security = Join-Path $WindowsOutput "security"
+    New-Item -ItemType Directory -Force -Path $Security | Out-Null
+    [System.IO.File]::WriteAllBytes((Join-Path $Security "CloudBackupTrustedCert.cer"), $Certificate.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Cert))
+    $signature = Sign-PortableExecutable -Path $Executable -Certificate $Certificate
+    Write-Host "Assinatura: $($signature.Status)"
+    Write-Host $signature.StatusMessage
+}
+else {
+    Write-Host "Executável não assinado (-NoSign e sem CODESIGN_PFX_BASE64)."
+}
+
+Write-Sha256Sums -Output $WindowsOutput
+Write-Sha256Sums -Output (Join-Path $Root "dist\CloudBackupPortable-linux-x64")
+
+if ($Package) {
+    # Pacotes de release: só os arquivos do programa, nunca dados do usuário.
+    [xml]$props = Get-Content (Join-Path $Root "Directory.Build.props")
+    $Version = ($props.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
+    $ReleaseDir = Join-Path $Root "release"
+    if (Test-Path $ReleaseDir) { Remove-Item $ReleaseDir -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path $ReleaseDir | Out-Null
+    foreach ($runtime in @("win-x64", "linux-x64")) {
+        $source = Join-Path $Root ("dist\CloudBackupPortable-" + $runtime)
+        $staging = Join-Path ([System.IO.Path]::GetTempPath()) ("cloudbackup-pack-" + [Guid]::NewGuid().ToString("N"))
+        New-Item -ItemType Directory -Force -Path $staging | Out-Null
+        Get-ChildItem -LiteralPath $source | Where-Object {
+            ($UserDataNames -notcontains $_.Name -or $_.Name -eq "db_commands.json") -and $_.Name -notlike "client_secret*.json" -and $_.Name -ne "config.json"
+        } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $staging $_.Name) -Recurse -Force }
+        $zip = Join-Path $ReleaseDir ("CloudBackupPortable-" + $runtime + "-v" + $Version + ".zip")
+        Compress-Archive -Path (Join-Path $staging "*") -DestinationPath $zip -CompressionLevel Optimal
+        Remove-Item $staging -Recurse -Force
+    }
+
+    $lines = Get-ChildItem -LiteralPath $ReleaseDir -Filter *.zip | Sort-Object Name | ForEach-Object {
+        (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() + "  " + $_.Name
+    }
+    Set-Content -LiteralPath (Join-Path $ReleaseDir "SHA256SUMS.txt") -Value $lines -Encoding utf8
+    Write-Host "Pacotes de release em $ReleaseDir (versão $Version)"
+}
+
 Write-Host "Pastas prontas em $(Join-Path $Root 'dist')"

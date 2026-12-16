@@ -1,17 +1,46 @@
+# Build
 bin/
 obj/
-.vs/
-.idea/
-.vscode/
 artifacts/
 dist/
 TestResults/
+release/
+
+# IDE
+.vs/
+.idea/
+.vscode/
 *.user
 *.suo
+
+# Dados do usuário do app portátil: nunca versionar
+# (ancorado na raiz: no Windows o git ignora maiúsculas e "backup/" pegaria src/.../Backup/)
+/config.json
+/db_commands.json
+/tokens/
+/credentials/
+/backup/
+/staging/
+/temp/
+/logs/
+/restaurados/
+**/tokens/
+**/credentials/
+client_secret*.json
+chaves*.json
+*service-account*.json
 *.log
 *.tmp
-tokens/
-credentials/
-certs/*.pfx
-certs/*.password.txt
-certs/*.pwd
+*.part
+
+# Certificados, chaves e senhas
+certs/
+*.pfx
+*.p12
+*.pem
+*.key
+*.snk
+*password*.txt
+*.pwd
+.env
+.env.*

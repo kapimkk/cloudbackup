@@ -1,4 +1,4 @@
-# Arquitetura das Fases 1 a 5
+# Arquitetura
 
 CloudBackup Portable separa o modelo, os casos de uso, os adaptadores de disco e a interface. O executável é um só. O modo gráfico e o modo `--run` usam o mesmo contêiner de injeção de dependência e os mesmos arquivos.
 
@@ -87,9 +87,23 @@ A aba **Envio** usa `DriveDeskService`. Pastas e arquivos viram um ZIP em `backu
 
 `DatabaseToolLocator` escolhe o `bin` de versão mais alta. Uma pasta chamada `16` vale como versão 16.0, porque `Version.TryParse` recusa um número só. No Windows procura `Program Files\PostgreSQL\{versão}\bin` e pastas MySQL ou MariaDB em Program Files. No Linux procura `/usr/lib/postgresql/{versão}/bin`, `/usr/lib64/postgresql`, `/usr/pgsql-{versão}/bin`, `/usr/local/pgsql/bin`, `/usr/bin` e `/usr/local/bin`. `DatabaseBackupStrategy` e `DatabaseDiscoveryService` trocam um nome solto (`pg_dump`, `psql`, `mysqldump`, `mysql`) por esse caminho. Um caminho já absoluto permanece.
 
-A conta de serviço é editada na aba Configurações. `ServiceAccountDocument` grava `credentials/chaves.json` no formato do Google. A chave privada não entra no `config.json`. O OAuth fica na seção Google Drive e usa o `client_secret` de um aplicativo para computador. O passo a passo das duas contas está em `docs/conta-google.md`. Ao entrar em Configurações ou em Google Drive, a tela relê o `config.json`, para uma seção não gravar por cima da outra com dados velhos. O ícone do executável Windows é `Assets/app.ico`.
+As duas formas de conta (OAuth e conta de serviço) ficam em **1. Google Drive**. `ServiceAccountDocument` grava `credentials/chaves.json` no formato do Google. A chave privada não entra no `config.json`. O OAuth usa o `client_secret` de um aplicativo para computador, escolhido ou colado (Client ID e Client secret). O passo a passo das duas contas está em `docs/conta-google.md`. Ao entrar em Configurações ou em Google Drive, a tela relê o `config.json`, para uma seção não gravar por cima da outra com dados velhos. O ícone do executável Windows é `Assets/app.ico`.
 
 A seção de agendamento mostra `ScheduleStatusInfo`. **Configurar no agendador do sistema** grava a preferência e chama `RegisterOrUpdateScheduleAsync`. Se `PathMismatchWarning` estiver ligado, **Atualizar caminho no agendador** faz o mesmo com o executável atual. **Remover agendamento automático** chama `UnregisterScheduleAsync`. A consulta de estado não marca a janela como ocupada.
+
+## Atualização
+
+`CloudBackup.Infrastructure.Updates.UpdateService` cuida da atualização pelo GitHub Releases do repositório `kapimkk/cloudbackup`.
+
+1. `CheckAsync` lê `releases/latest` (sem token, com `User-Agent` próprio). 404 vira "nenhuma versão publicada" e 403 vira limite de consultas, sem erro. A tag `vX.Y.Z` é comparada com a versão do assembly, que vem de `<Version>` no `Directory.Build.props`.
+2. `PickPackage` escolhe o `.zip` cujo nome contém o `RuntimeId` (`win-x64`, `linux-x64`...).
+3. `DownloadAsync` só aceita endereço `https` do GitHub, grava em `temp/update/vX.Y.Z/*.part`, confere o tamanho e o SHA-256 (o `digest` do asset ou a linha do `SHA256SUMS.txt`; sem hash, recusa) e extrai com `ExtractSafely`, que recusa entradas fora da pasta.
+4. `StartApply` confere se a pasta do programa aceita gravação, escreve `apply-update.ps1` (Windows) ou `apply-update.sh` (Linux) e o inicia desacoplado. O script espera o processo terminar (até 10 minutos), copia os arquivos atuais para `rollback-*`, copia os novos pulando `UserDataNames` (`config.json`, `db_commands.json`, `credentials`, `tokens`, `backup`, `logs`, `staging`, `temp`, `restaurados`), repete cópias de arquivo em uso, restaura a cópia de segurança se algo falhar, grava `updated.txt` e abre o executável de novo. Tudo é registrado em `logs/update.log`.
+5. Na abertura seguinte, `ConsumeUpdatedMarker` mostra "atualizado para a versão X" e limpa pacotes antigos.
+
+Na interface, `UpdateViewModel` (tela **Sistema > Atualizar sistema**) consulta em segundo plano ao abrir, coloca a etiqueta **Nova** no item do menu, pede confirmação, mostra o progresso do download e, antes de fechar, passa por `MainWindowViewModel.ConfirmCloseForUpdateAsync`, que oferece salvar alterações pendentes.
+
+O lado do GitHub fica em `.github/workflows/release.yml`: em cada push na `main` que traga uma versão sem tag, roda os testes, chama `publish-portable.ps1 -Package -NoSign` (assina se os segredos `CODESIGN_PFX_BASE64` e `CODESIGN_PASSWORD` existirem) e cria a release `vX.Y.Z` com os dois `.zip` e o `SHA256SUMS.txt`. Os pacotes são montados a partir de `dist/` excluindo os dados de usuário.
 
 ## Agendador
 

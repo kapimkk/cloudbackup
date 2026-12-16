@@ -87,6 +87,10 @@
                             <PathIcon Grid.Column="3" Data="{StaticResource IconCheck}" Width="14" Height="14" Foreground="#3FB672"
                                       IsVisible="{Binding IsDoneVisible}" ToolTip.Tip="Passo concluído"/>
                             <Border Grid.Column="3" Classes="dot pending" IsVisible="{Binding IsPending}" ToolTip.Tip="Passo pendente"/>
+                            <Border Grid.Column="3" Background="#4C8DFF" CornerRadius="9" Padding="7,1" VerticalAlignment="Center"
+                                    IsVisible="{Binding HasBadge}">
+                              <TextBlock Text="{Binding Badge}" FontSize="10" FontWeight="SemiBold" Foreground="White"/>
+                            </Border>
                           </Grid>
                         </Button>
                       </DataTemplate>
@@ -150,6 +154,9 @@
       <Panel Grid.Row="2" Margin="30,18,30,20">
         <Panel IsVisible="{Binding IsHelpSelected}">
           <views:HelpView DataContext="{Binding Help}"/>
+        </Panel>
+        <Panel IsVisible="{Binding IsUpdateSelected}">
+          <views:UpdateView DataContext="{Binding Update}"/>
         </Panel>
         <Panel IsVisible="{Binding IsHomeSelected}">
           <views:HomeView DataContext="{Binding Home}"/>

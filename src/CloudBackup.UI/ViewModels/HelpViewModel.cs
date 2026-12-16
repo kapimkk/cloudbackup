@@ -204,6 +204,15 @@ public partial class HelpViewModel : ObservableObject
             "Copie a pasta inteira do CloudBackup (pen drive ou rede).",
             "No outro computador, abra CloudBackup.exe.",
             "Digite de novo as senhas de banco em Configurações e em Backups (elas são cifradas para o usuário de origem).",
-            "Ative o agendamento de novo nesse computador.")
+            "Ative o agendamento de novo nesse computador."),
+
+        new("Atualizar o programa",
+            "Instala a versão mais nova do GitHub sem perder nada.",
+            "IconUpdate", AppSection.Update, "Abrir Atualizar sistema",
+            "Ao abrir, o CloudBackup consulta o GitHub. Quando há versão nova aparece a etiqueta Nova em Sistema > Atualizar sistema.",
+            "Abra Atualizar sistema e leia O que mudou.",
+            "Clique em Atualizar agora. O pacote é baixado e conferido (SHA-256).",
+            "O programa fecha, troca os arquivos e abre sozinho já na versão nova.",
+            "Configurações, contas, backups, logs e agendamentos continuam iguais. Se algo der errado, a versão anterior volta e o motivo fica em logs/update.log.")
     ];
 }

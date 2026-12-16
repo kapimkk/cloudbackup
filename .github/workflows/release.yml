@@ -1,0 +1,87 @@
+# Gera a release do CloudBackup Portable.
+#
+# Como funciona: a versão fica em Directory.Build.props (<Version>). Quando um push na main
+# traz uma versão que ainda não tem a tag vX.Y.Z, este workflow testa, publica Windows e Linux,
+# cria a tag e a release com os pacotes .zip e o SHA256SUMS.txt. O app baixa daqui em
+# "Atualizar sistema". Também dá para rodar à mão em Actions > Release > Run workflow.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Ler versão
+        id: version
+        shell: pwsh
+        run: |
+          [xml]$props = Get-Content Directory.Build.props
+          $version = ($props.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Versão inválida em Directory.Build.props: $version" }
+          $exists = git tag --list "v$version"
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "exists=$([bool]$exists)".ToLower() >> $env:GITHUB_OUTPUT
+          if ($exists) { Write-Host "A tag v$version já existe. Nada a publicar." } else { Write-Host "Nova versão: v$version" }
+
+      - name: Testes
+        if: steps.version.outputs.exists == 'false'
+        run: dotnet test CloudBackupPortable.sln -c Release
+
+      - name: Publicar pacotes
+        if: steps.version.outputs.exists == 'false'
+        shell: pwsh
+        env:
+          # Opcionais. Sem eles o executável sai sem assinatura.
+          CODESIGN_PFX_BASE64: ${{ secrets.CODESIGN_PFX_BASE64 }}
+          CODESIGN_PASSWORD: ${{ secrets.CODESIGN_PASSWORD }}
+        run: ./publish-portable.ps1 -Package -NoSign
+
+      - name: Notas da versão
+        if: steps.version.outputs.exists == 'false'
+        shell: pwsh
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          $notes = ""
+          if (Test-Path CHANGELOG.md) {
+            $text = Get-Content CHANGELOG.md -Raw
+            $pattern = '(?ms)^## \[?v?' + [regex]::Escape($version) + '\]?[^\n]*\n(.*?)(?=^## |\z)'
+            $match = [regex]::Match($text, $pattern)
+            if ($match.Success) { $notes = $match.Groups[1].Value.Trim() }
+          }
+          if (-not $notes) { $notes = "Versão $version do CloudBackup Portable." }
+          $notes += "`n`n**Como atualizar:** no programa, abra Sistema > Atualizar sistema e clique em Atualizar agora. Seus dados (config.json, credentials, tokens, backup, logs) não são tocados.`n`n**Instalação nova:** baixe o .zip do seu sistema, extraia numa pasta e abra CloudBackup.exe (Windows) ou ./CloudBackup (Linux, depois de chmod +x CloudBackup). Confira o arquivo com SHA256SUMS.txt."
+          Set-Content release-notes.md $notes -Encoding utf8
+
+      - name: Criar release
+        if: steps.version.outputs.exists == 'false'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          gh release create "v$version" (Get-ChildItem release -File).FullName `
+            --target "${{ github.sha }}" `
+            --title "CloudBackup Portable v$version" `
+            --notes-file release-notes.md

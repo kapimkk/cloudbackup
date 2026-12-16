@@ -31,7 +31,7 @@ public partial class MainWindow : Window
 
     private async void OnClosing(object? sender, WindowClosingEventArgs e)
     {
-        if (_closeConfirmed || DataContext is not MainWindowViewModel viewModel)
+        if (_closeConfirmed || DataContext is not MainWindowViewModel viewModel || viewModel.SkipClosePrompt)
             return;
 
         var unsaved = viewModel.UnsavedEditors();

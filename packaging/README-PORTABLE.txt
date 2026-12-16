@@ -5,8 +5,15 @@ A tela Início mostra os 3 passos: 1. Google Drive (conta e pasta), 2. Backups (
 Tudo é preenchido pela tela: conta Google (arquivo ou campos colados), senhas, programas de banco e modelos de comando.
 Não é preciso editar config.json, chaves.json, client_secret.json nem db_commands.json à mão.
 
-Outras abas: Envio rápido (mandar algo uma vez), Restaurar (baixar um backup do Drive),
-Limpeza de logs (apagar logs antigos por pasta e formato, com agendamento próprio), Configurações e Registros.
+Menu lateral em grupos (clique na seta para abrir/fechar):
+  Configurar backup: 1. Google Drive, 2. Backups, 3. Agendamento
+  Ferramentas: Envio rápido, Restaurar, Limpeza de logs
+  Sistema: Configurações, Registros, Atualizar sistema
+Dúvidas: botão Ajuda (canto de cada tela) tem o passo a passo de cada tarefa.
+
+Atualizar: Sistema > Atualizar sistema > Atualizar agora. Baixa a versão nova do GitHub,
+confere o SHA-256, troca só o programa e abre de novo. Seus dados nesta pasta não mudam.
+Versões publicadas: https://github.com/kapimkk/cloudbackup/releases
 
 Linha de comando: CloudBackup --run | CloudBackup --run --job ID | CloudBackup --clean-logs | CloudBackup --help
 Se mover esta pasta depois de agendar, abra o painel e use Atualizar caminho no agendador (backup) e Ativar limpeza automática (logs).

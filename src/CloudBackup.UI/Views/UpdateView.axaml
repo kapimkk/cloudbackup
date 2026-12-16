@@ -1,0 +1,83 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CloudBackup.UI.ViewModels"
+             x:Class="CloudBackup.UI.Views.UpdateView"
+             x:DataType="vm:UpdateViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="16" MaxWidth="900" HorizontalAlignment="Left">
+
+      <Border Classes="card hero">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Mantenha o CloudBackup em dia" FontSize="20" FontWeight="SemiBold"/>
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Busca a versão mais nova no GitHub, confere o arquivo e troca só o programa. Configurações, contas, backups, logs e agendamentos ficam como estão."/>
+            <StackPanel Orientation="Horizontal" Spacing="18" Margin="0,6,0,0">
+              <StackPanel Spacing="2">
+                <TextBlock Classes="muted" FontSize="11" Text="VERSÃO EM USO"/>
+                <TextBlock Text="{Binding CurrentVersion}" FontSize="18" FontWeight="SemiBold"/>
+              </StackPanel>
+              <StackPanel Spacing="2" IsVisible="{Binding LatestVersion, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <TextBlock Classes="muted" FontSize="11" Text="ÚLTIMA NO GITHUB"/>
+                <TextBlock Text="{Binding LatestVersion}" FontSize="18" FontWeight="SemiBold"/>
+              </StackPanel>
+              <StackPanel Spacing="2">
+                <TextBlock Classes="muted" FontSize="11" Text="SISTEMA"/>
+                <TextBlock Text="{Binding RuntimeId}" FontSize="18" FontWeight="SemiBold"/>
+              </StackPanel>
+            </StackPanel>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="10" VerticalAlignment="Center" Margin="20,0,0,0">
+            <Button Classes="primary" Command="{Binding UpdateNowCommand}" IsVisible="{Binding IsUpdateAvailable}"
+                    HorizontalAlignment="Stretch" Padding="20,12">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <PathIcon Data="{StaticResource IconDownload}" Width="16" Height="16" Foreground="White"/>
+                <TextBlock Text="Atualizar agora" FontWeight="SemiBold"/>
+              </StackPanel>
+            </Button>
+            <Button Command="{Binding CheckCommand}" HorizontalAlignment="Stretch" Padding="20,10">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <PathIcon Data="{StaticResource IconUpdate}" Width="16" Height="16"/>
+                <TextBlock Text="Procurar atualização"/>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Text="{Binding Status}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+          <ProgressBar IsVisible="{Binding IsDownloading}" Minimum="0" Maximum="100" Value="{Binding DownloadProgress}"/>
+          <ProgressBar IsVisible="{Binding IsBusy}" IsIndeterminate="True"/>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card" IsVisible="{Binding HasNotes}">
+        <StackPanel Spacing="8">
+          <TextBlock Text="O que mudou" FontSize="15" FontWeight="SemiBold"/>
+          <TextBlock Classes="muted" Text="{Binding PublishedAt, StringFormat='Publicada em {0}'}"
+                     IsVisible="{Binding PublishedAt, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+          <SelectableTextBlock Text="{Binding ReleaseNotes}" TextWrapping="Wrap" LineHeight="20"/>
+        </StackPanel>
+      </Border>
+
+      <Expander Header="Como a atualização funciona" Padding="18,14">
+        <StackPanel Spacing="8">
+          <TextBlock TextWrapping="Wrap" Text="1. O programa consulta as versões publicadas no GitHub do projeto."/>
+          <TextBlock TextWrapping="Wrap" Text="2. Baixa o pacote do seu sistema e confere o SHA-256. Se não bater, nada é alterado."/>
+          <TextBlock TextWrapping="Wrap" Text="3. Fecha, guarda uma cópia dos arquivos atuais, copia os novos e abre de novo. Se a cópia falhar, a versão anterior volta."/>
+          <TextBlock TextWrapping="Wrap" Text="4. config.json, db_commands.json, credentials, tokens, backup e logs nunca são tocados."/>
+          <TextBlock TextWrapping="Wrap" Classes="muted"
+                     Text="O registro da troca fica em logs/update.log. Se a pasta do programa estiver protegida (ex.: Arquivos de Programas), abra o CloudBackup como administrador para atualizar."/>
+          <Button Command="{Binding OpenReleasesCommand}" HorizontalAlignment="Left" Margin="0,4,0,0">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="Ver versões no GitHub"/>
+              <PathIcon Data="{StaticResource IconArrow}" Width="14" Height="14"/>
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Expander>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

@@ -33,5 +33,8 @@ public enum AppSection
     LogCleanup = 8,
 
     /// <summary>Ajuda passo a passo.</summary>
-    Help = 9
+    Help = 9,
+
+    /// <summary>Atualizar o programa pelo GitHub.</summary>
+    Update = 10
 }

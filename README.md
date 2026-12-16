@@ -1,17 +1,41 @@
 # CloudBackup Portable
 
-Ferramenta de backup portátil para Windows e Linux. As cinco fases estão prontas: configuração ao lado do executável, backup local, envio ao Google Drive com retenção, agendamento no sistema e o painel escuro para operar tudo isso. Não há tela de login.
+Ferramenta de backup portátil para Windows e Linux: copia pastas, arquivos e bancos (PostgreSQL, MySQL) para o Google Drive, com retenção, agendamento no sistema, restauração, limpeza de logs e atualização automática pelo GitHub. Tudo fica na pasta do programa e é configurado pela tela. Não há tela de login.
 
-## O que a Fase 1 entrega
+## Baixar e instalar
 
-- Solução .NET 8 em quatro projetos, com dependências numa única direção.
-- Um executável (`CloudBackup`) com dois modos:
-  - sem argumentos, abre a janela Avalonia;
-  - `--run`, executa o orquestrador sem criar janela.
-- `config.json` e `db_commands.json` criados na primeira execução, se ainda não existirem.
-- Log diário em `logs/backup-YYYY-MM-DD.log` e a mesma linha em `logs/backup.log`.
-- Painel escuro com tarefas, Google Drive, agendamento e registros.
-- Orquestrador que registra `Headless backup triggered`, executa as tarefas selecionadas e encerra com código `0` ou `1`.
+1. Abra [Releases](https://github.com/kapimkk/cloudbackup/releases) e baixe o `.zip` do seu sistema: `CloudBackupPortable-win-x64-vX.Y.Z.zip` ou `CloudBackupPortable-linux-x64-vX.Y.Z.zip`.
+2. (Opcional) Confira o arquivo com o `SHA256SUMS.txt` da mesma release:
+   ```powershell
+   Get-FileHash .\CloudBackupPortable-win-x64-vX.Y.Z.zip -Algorithm SHA256
+   ```
+3. Extraia numa pasta em que seu usuário possa gravar (ex.: `C:\CloudBackup` ou `~/cloudbackup`) e abra `CloudBackup.exe` (no Linux, `chmod +x CloudBackup` e `./CloudBackup`).
+4. Siga a tela **Início** (3 passos) ou o módulo **Ajuda**.
+
+## Atualizar o sistema
+
+No programa, abra **Sistema > Atualizar sistema**. Ao abrir, o CloudBackup consulta o GitHub em segundo plano e, se houver versão nova, mostra a etiqueta **Nova** no menu e um aviso no topo.
+
+- **Procurar atualização** consulta a última release (`api.github.com/repos/kapimkk/cloudbackup/releases/latest`) e mostra a versão e *O que mudou*.
+- **Atualizar agora** baixa o `.zip` do seu sistema, confere o SHA-256 (o publicado pelo GitHub ou o do `SHA256SUMS.txt`) e só então fecha o programa. Um script espera a janela fechar, guarda uma cópia dos arquivos atuais em `temp/update/rollback-*`, copia os novos e abre o CloudBackup de novo. Se a cópia falhar, a versão anterior volta.
+- `config.json`, `db_commands.json`, `credentials/`, `tokens/`, `backup/`, `logs/`, `staging/` e `restaurados/` nunca são sobrescritos. Os agendamentos continuam válidos, porque o caminho do executável não muda.
+- O registro da troca fica em `logs/update.log`. Se a pasta do programa estiver protegida, abra como administrador (ou use `sudo` no Linux) para atualizar.
+- Se houver alterações não salvas, o programa pergunta se deve salvar antes. Com um backup em andamento, a atualização espera.
+
+## Gerar uma nova versão (release automática)
+
+A versão do produto fica em um lugar só: `<Version>` no `Directory.Build.props`.
+
+1. Suba o número (ex.: `1.4.0` → `1.5.0`) e descreva as mudanças no topo do `CHANGELOG.md` em `## [1.5.0]`.
+2. Faça commit e push na `main`.
+3. O workflow `.github/workflows/release.yml` percebe que a tag `v1.5.0` ainda não existe, roda os testes, publica Windows e Linux com `publish-portable.ps1 -Package`, cria a tag e a release com os dois `.zip` e o `SHA256SUMS.txt`. As notas vêm da seção do `CHANGELOG.md`.
+4. Os programas instalados passam a oferecer a atualização.
+
+Pushes que não mudam a versão não geram release. Também dá para rodar à mão em **Actions > Release > Run workflow**. Pull requests e outros branches rodam só os testes (`.github/workflows/ci.yml`).
+
+Assinatura no CI (opcional): crie os segredos do repositório `CODESIGN_PFX_BASE64` (o `.pfx` em Base64) e `CODESIGN_PASSWORD`. Sem eles o executável da release sai sem assinatura. O certificado nunca fica no repositório.
+
+Para gerar os pacotes localmente: `.\publish-portable.ps1 -Package` (resultado em `release/`, ignorado pelo git).
 
 ## Requisitos
 
@@ -41,6 +65,9 @@ tests/
   CloudBackup.Tests/            validação, JSON, log, CLI, orquestrador e agendador
 samples/                        exemplos de config.json e db_commands.json
 packaging/                      guia curto copiado para a pasta publicada
+.github/workflows/              CI (testes) e Release (pacotes e atualização)
+CHANGELOG.md                    mudanças por versão (vira a nota da release)
+SECURITY.md                     o que nunca vai para o git e como relatar falhas
 docs/arquitetura.md
 docs/chaves-json.md             campos da conta de serviço
 docs/conta-google.md            OAuth, chave bloqueada e erro org_internal
@@ -78,9 +105,10 @@ A barra lateral segue a ordem de configuração:
 - **2. Backups:** lista com tipo, interruptor **ligado/desligado** e **Rodar**. O formulário troca entre arquivos e banco. O banco usa os motores de `db_commands.json`, busca os bancos do servidor e aceita vários de uma vez, ou todos os que existirem na hora do backup. Argumentos extras, prévia do comando e o identificador para `--job` ficam recolhidos em seções *Avançado*. **Quantas cópias manter no Drive** aceita 0 para manter todas.
 - **3. Agendamento:** **Rodar automaticamente**, frequência e horário. **Ativar agendamento** salva e registra no Agendador de Tarefas (ou crontab); **Desativar agendamento** tira só a tarefa do sistema. Se a pasta foi movida, o aviso **Atualizar caminho no agendador** regrava a tarefa.
 - **Envio rápido:** envio único de pastas ou arquivos, sem criar backup fixo, e **Copiar todos os bancos PostgreSQL agora**. A pasta `backup` nasce na raiz do executável: `backup/pendentes` guarda o que ainda não foi, `backup/enviados` o que já saiu, e `backup/ledger.json` separa **Aguardando envio** e **Já está no Drive**. Uma seleção que não mudou não é enviada de novo.
-- **Menu lateral:** os módulos ficam em grupos que abrem e fecham pela seta: *Configurar backup* (1. Google Drive, 2. Backups, 3. Agendamento, com ✓ verde quando o passo está feito), *Ferramentas* (Envio rápido, Restaurar, Limpeza de logs) e *Sistema* (Configurações, Registros). **Fazer backup agora** fica sempre no rodapé do menu.
+- **Menu lateral:** os módulos ficam em grupos que abrem e fecham pela seta: *Configurar backup* (1. Google Drive, 2. Backups, 3. Agendamento, com ✓ verde quando o passo está feito), *Ferramentas* (Envio rápido, Restaurar, Limpeza de logs) e *Sistema* (Configurações, Registros, Atualizar sistema). **Fazer backup agora** fica sempre no rodapé do menu.
 - **Início:** mostra o progresso dos 3 passos, o último resultado e blocos clicáveis com seta para cada módulo.
-- **Ajuda:** tópicos curtos com passo a passo numerado (primeira configuração, conectar o Drive, backup de pastas e de PostgreSQL, agendar, envio rápido, restaurar, limpeza de logs, administrador/sudo, o que fazer quando falha, levar para outro computador), busca por palavra e um botão que abre o módulo certo. O botão **Ajuda** fica no canto de cada tela.
+- **Ajuda:** tópicos curtos com passo a passo numerado (primeira configuração, conectar o Drive, backup de pastas e de PostgreSQL, agendar, envio rápido, restaurar, limpeza de logs, administrador/sudo, o que fazer quando falha, levar para outro computador, atualizar o programa), busca por palavra e um botão que abre o módulo certo. O botão **Ajuda** fica no canto de cada tela.
+- **Atualizar sistema** (grupo *Sistema*): versão em uso, última versão no GitHub, *O que mudou*, **Procurar atualização** e **Atualizar agora**. Veja [Atualizar o sistema](#atualizar-o-sistema).
 - **Restaurar:** **Buscar backups no Drive** lista os arquivos da pasta de destino (data e tamanho, com filtro por nome). **Baixar backup escolhido** salva em `restaurados/` (ou outra pasta) e, se for `.zip`, descompacta numa subpasta. Entradas de ZIP que tentam sair da pasta são recusadas.
 - **Limpeza de logs:** regras por pasta (Windows ou Linux), cada uma com formatos marcados (`.log`, rotacionados `*.log.*`, `.txt`, `.gz`...) ou digitados, idade mínima em dias, subpastas e remoção de pastas vazias. **Simular** lista o que sairia sem apagar; **Limpar agora** pede confirmação. **Ativar limpeza automática** grava e registra uma tarefa própria (`\CloudBackupPortable\LogCleanup` no Windows, linha marcada `# CloudBackupPortable_LogCleanupTask` no crontab) que executa `--clean-logs`. Raízes de disco, pastas do sistema, a pasta do usuário e o padrão "todos os arquivos" são recusados, e links simbólicos não são seguidos.
 - **Pastas encontradas e permissões na limpeza:** a aba lista as pastas de log que existem no computador (logs do CloudBackup, PostgreSQL por versão e pelo registro do Windows, IIS, Tomcat, XAMPP, temporários; no Linux `/var/log/postgresql`, nginx, Apache, MySQL, Docker...). **Criar regra** preenche pasta e formatos e já simula. **Salvar e agendar** grava e cria a tarefa no mesmo clique; **Salvar** mantém o agendador igual ao que foi gravado. Pastas sem leitura aparecem como *SEM PERMISSÃO* em vez de serem puladas em silêncio, e o app explica o que fazer: no Windows, **Reabrir como administrador** (a tarefa registrada assim roda com `HighestAvailable`); no Linux, `setfacl` para o seu usuário ou `sudo ./CloudBackup` (a tarefa vai para o crontab do root). Cada arquivo só é apagado se ainda for antigo no momento da exclusão, perde o atributo somente leitura e depois é conferido no disco.
@@ -133,6 +161,9 @@ Tudo fica em `AppContext.BaseDirectory`:
 | `staging/` | Artefato final até o envio. Some depois do upload, salvo se `keepLocalCopy` for verdadeiro |
 | `tokens/` | Refresh token OAuth. Não use `%APPDATA%` nem `~/.credentials` |
 | `credentials/` | JSON copiado pelo painel para a pasta continuar portátil |
+| `backup/` | Envio rápido: `pendentes/`, `enviados/` e `ledger.json` |
+| `restaurados/` | Downloads da aba Restaurar |
+| `temp/update/` | Pacote de atualização baixado e cópia de segurança da versão anterior |
 
 Nada é gravado em AppData, ProgramData ou `/etc`.
 
@@ -180,7 +211,9 @@ O orquestrador não grava usuário, senha, argumentos extras nem o texto do coma
 
 ## Segurança
 
-A senha do banco fica em texto no `config.json`. É uma escolha desta fase, para o arquivo continuar portátil e legível, e não um cofre. Quem copiar a pasta do executável copia a senha junto.
+No Windows, com **guardar as senhas cifradas** ligado (padrão), as senhas de banco vão para o `config.json` cifradas com DPAPI do usuário (`dpapi:...`). No Linux, ou com a opção desligada, ficam em texto no `config.json`, que é gravado com permissão `0600`. Quem copiar a pasta do executável copia esse arquivo junto.
+
+**Repositório público:** `config.json`, `db_commands.json`, `credentials/`, `tokens/`, `client_secret*.json`, `chaves*.json`, `backup/`, `logs/`, `certs/` (certificado e senha de assinatura), `*.pfx`, `*.pem`, `*.key`, `.env`, `dist/` e `release/` estão no `.gitignore`. Os exemplos em `samples/` não têm dados reais. Detalhes em `SECURITY.md`.
 
 - A senha não entra no log. No PostgreSQL ela vai em `PGPASSWORD`; no MySQL, em `MYSQL_PWD`. O processo é iniciado sem shell (`UseShellExecute = false`).
 - Arquivo bloqueado por outro programa é ignorado, com aviso, em vez de derrubar o ZIP inteiro. Se nenhum arquivo puder ser lido, a tarefa falha.
@@ -194,7 +227,7 @@ A senha do banco fica em texto no `config.json`. É uma escolha desta fase, para
 dotnet test CloudBackupPortable.sln
 ```
 
-Os testes cobrem a validação, o JSON, o log, o parser da linha de comando, o ZIP, o dump, a limpeza de `temp/`, a retenção que não derruba um envio já feito, o caminho portátil das credenciais, a recusa do OAuth headless sem token e o agendador. Os testes do agendador não chamam o `schtasks` nem o `crontab` de verdade: um processo simulado devolve a saída. Não há chamada real à API do Google nos testes.
+Os testes cobrem a validação, o JSON, o log, o parser da linha de comando, o ZIP, o dump, a limpeza de `temp/`, a retenção que não derruba um envio já feito, o caminho portátil das credenciais, a recusa do OAuth headless sem token, o agendador, a limpeza de logs, a navegação e a Ajuda, e o atualizador (leitura da release, escolha do pacote, SHA-256 errado recusado, ZIP que tenta sair da pasta e o script real de troca no Windows preservando `config.json` e `tokens/`). Os testes do agendador não chamam o `schtasks` nem o `crontab` de verdade: um processo simulado devolve a saída. Não há chamada real à API do Google nos testes.
 
 ## Execução local
 
@@ -229,15 +262,13 @@ Diário vira `mm HH * * *`. Semanal vira `mm HH * *` seguido dos dias, com domin
 Os scripts na raiz geram as duas pastas autocontidas. No Windows o script também assina `CloudBackup.exe`, grava `SHA256SUMS.txt` e deixa `trust-this-pc.bat` para conferir o arquivo e confiar no certificado neste usuário:
 
 ```powershell
-.\publish-portable.ps1
+.\publish-portable.ps1            # pastas em dist/
+.\publish-portable.ps1 -Package   # também os .zip da release em release/
+.\publish-portable.ps1 -NoSign    # sem assinar (usado no CI sem certificado)
 ```
 
 ```bash
 ./publish-portable.sh
 ```
 
-O resultado fica em `dist/CloudBackupPortable-win-x64/` e `dist/CloudBackupPortable-linux-x64/`. Cada uma traz o executável, `db_commands.json` e `README-PORTABLE.txt`. `config.json` nasce na primeira abertura. Copie a pasta inteira para onde quiser e execute.
-
-## Fora desta fase
-
-- Rotação que apaga logs antigos.
+O resultado fica em `dist/CloudBackupPortable-win-x64/` e `dist/CloudBackupPortable-linux-x64/`. Cada uma traz o executável, `db_commands.json` e `README-PORTABLE.txt`. `config.json` nasce na primeira abertura. Copie a pasta inteira para onde quiser e execute. Os `.zip` de `-Package` levam só os arquivos do programa: nenhum dado de usuário que esteja em `dist/` entra no pacote.

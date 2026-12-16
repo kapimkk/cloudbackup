@@ -1,29 +1,29 @@
 # Conta Google no CloudBackup
 
-A conta não fica numa aba do navegador. Abra `CloudBackup.exe`. Na coluna esquerda, o segundo item é **1. Google Drive**, com o texto Conectar a conta. A janela abre em **Início**.
+A conta é configurada dentro do programa, sem editar arquivos. Abra `CloudBackup.exe` e, no menu lateral, em **Configurar backup**, clique em **1. Google Drive**. O módulo **Ajuda** tem o mesmo passo a passo resumido (tópico *Conectar o Google Drive*).
 
-Há dois modos, no campo **Autenticação**:
+A tela tem quatro blocos: **1. Como entrar no Google**, **2. Credencial**, **3. Pasta do Drive onde os backups vão ficar** e **4. Conectar e conferir**. No topo, **Situação da conta** diz o que ainda falta.
 
-| Modo | JSON | Quando usar |
+Há dois modos, no bloco 1:
+
+| Modo | Credencial | Quando usar |
 | --- | --- | --- |
-| OAuth (aplicativo desktop) | `client_secret` baixado em Credenciais | A organização bloqueia chave de conta de serviço, ou o backup usa uma conta Google pessoal |
-| Conta de serviço | `credentials/chaves.json` | O console deixa criar a chave JSON. O preenchimento está em `docs/chaves-json.md` |
+| Minha conta Google (OAuth) | `client_secret` de um app para computador | Gmail comum, ou quando a organização bloqueia chave de conta de serviço |
+| Conta de serviço | `credentials/chaves.json` | Google Workspace, quando o console deixa criar a chave JSON. Detalhes em `docs/chaves-json.md` |
 
-**Testar conexão** e **Autorizar OAuth no navegador** gravam o formulário em `config.json` antes de falar com o Google. O aviso aparece uma vez, na barra de cima. Os três botões ficam disponíveis quando a tela termina de carregar.
+No bloco 2 dá para **Escolher arquivo...** ou marcar **Não tenho o arquivo: vou colar os dados aqui** e colar Client ID e Client secret (OAuth) ou e-mail e chave privada (conta de serviço). Com **Guardar uma cópia na pasta do aplicativo** marcado, o arquivo vai para `credentials/` e a pasta continua portátil.
 
-O texto cinza `credentials/chave.json` é um exemplo. Não é um arquivo escolhido. **Escolher JSON...** abre o seletor do Windows, que só lista nomes terminados em `.json` e não começa na pasta do executável. Não escolha `config.json` nem `db_commands.json`. Passe o mouse sobre a caixa para ver o caminho inteiro.
+Um link `https://drive.google.com/drive/u/0/folders/...` ou `https://drive.google.com/drive/folders/...` no bloco 3 vira só o ID da pasta.
 
-Um link `https://drive.google.com/drive/u/0/folders/...` ou `https://drive.google.com/drive/folders/...` vira só o ID da pasta.
-
-Se a aba **Configurações** tiver Projeto, e-mail ou chave privada preenchidos, salvar essa aba grava `credentials/chaves.json` e ignora o JSON do OAuth. Para OAuth, deixe esses três campos vazios.
+**Autorizar no navegador**, **Testar conexão** e **Só salvar** gravam o formulário em `config.json` antes de falar com o Google.
 
 ## OAuth
 
 1. No Google Cloud, no projeto do backup, abra **APIs e serviços** e ative a **Google Drive API**.
-2. Em **Credenciais**, crie um **ID do cliente OAuth** do tipo aplicativo para computador e baixe o JSON. Se o console pedir a tela de consentimento, configure-a antes.
-3. No CloudBackup, em **Google Drive**, escolha **OAuth (aplicativo desktop)**.
-4. Clique em **Escolher JSON...**, marque **Copiar o JSON para a pasta portátil (credentials/)** e cole o link ou o ID da pasta.
-5. Clique em **Autorizar OAuth no navegador** e depois em **Testar conexão**.
+2. Em **Credenciais**, crie um **ID do cliente OAuth** do tipo aplicativo para computador e baixe o JSON (ou copie Client ID e Client secret). Se o console pedir a tela de consentimento, configure-a antes.
+3. No CloudBackup, em **1. Google Drive**, escolha **Minha conta Google**.
+4. Em **2. Credencial**, escolha o JSON ou cole Client ID e Client secret. Em **3.**, cole o link ou o ID da pasta.
+5. Clique em **Autorizar no navegador** e depois em **Testar conexão**.
 
 O token fica em `tokens/`. O `--run` só funciona depois dessa autorização. Sem token, a mensagem é `OAuth token not found. Open the application in GUI mode once to authorize your Google account.`
 
@@ -43,6 +43,6 @@ No Google Cloud, abra **Google Auth platform** e depois **Audience**:
 2. Deixe a publicação em **Testing**.
 3. Em **Test users**, adicione o Gmail que vai autorizar o backup.
 
-A página oficial é [Manage App Audience](https://support.google.com/cloud/answer/15549945). Em **Testing**, a autorização de um usuário de teste expira em 7 dias, inclusive o refresh token. Quando o backup falhar por token vencido, clique de novo em **Autorizar OAuth no navegador**.
+A página oficial é [Manage App Audience](https://support.google.com/cloud/answer/15549945). Em **Testing**, a autorização de um usuário de teste expira em 7 dias, inclusive o refresh token. Quando o backup falhar por token vencido, clique de novo em **Autorizar no navegador**.
 
 Se o console não deixar mudar para **External**, só uma conta que já pertença à organização consegue autorizar.

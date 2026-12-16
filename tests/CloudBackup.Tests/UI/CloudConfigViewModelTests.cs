@@ -36,13 +36,13 @@ public sealed class CloudConfigViewModelTests : IDisposable
         viewModel.SelectedAuthType = FieldOptions.AuthTypes.Single(option => option.Value == AuthType.OAuthDesktop);
         viewModel.CredentialsFilePath = "client_secret.json";
         viewModel.CopyCredentialIntoPortableFolder = true;
-        viewModel.TargetFolderId = "https://drive.google.com/drive/u/0/folders/1_IVVHbzuviEXnDmOIPyhWe5Q_Ma1zT6";
+        viewModel.TargetFolderId = "https://drive.google.com/drive/u/0/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz012345";
 
         await viewModel.TestConnectionCommand.ExecuteAsync(null);
 
         Assert.Equal(AuthType.OAuthDesktop, store.Config.GoogleDrive.AuthType);
         Assert.Equal("credentials/client_secret.json", store.Config.GoogleDrive.CredentialsFilePath);
-        Assert.Equal("1_IVVHbzuviEXnDmOIPyhWe5Q_Ma1zT6", store.Config.GoogleDrive.TargetFolderId);
+        Assert.Equal("1AbCdEfGhIjKlMnOpQrStUvWxYz012345", store.Config.GoogleDrive.TargetFolderId);
         Assert.Equal(1, cloud.TestCalls);
         Assert.Contains("pessoa@gmail.com", activity.Message, StringComparison.Ordinal);
         Assert.False(activity.IsError);

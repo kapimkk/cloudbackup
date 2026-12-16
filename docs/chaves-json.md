@@ -2,7 +2,7 @@
 
 Este arquivo só vale quando o Google Cloud deixa criar a chave JSON. Se a tela disser que a criação está desativada e citar `iam.disableServiceAccountKeyCreation`, use o OAuth descrito em `docs/conta-google.md`.
 
-O arquivo `credentials/chaves.json` fica ao lado do executável. Não edite esse arquivo à mão. Na aba **Configurações**, bloco **Conta Google**, preencha os campos e clique em **Salvar configurações**.
+O arquivo `credentials/chaves.json` fica ao lado do executável. Não edite esse arquivo à mão. Em **1. Google Drive**, escolha **Conta de serviço**, marque **Não tenho o arquivo: vou colar os dados aqui**, preencha os campos e clique em **Só salvar** (ou **Testar conexão**).
 
 Os quatro valores saem do JSON que o Google Cloud baixa ao criar uma chave de conta de serviço. O procedimento oficial está em [Create and delete service account keys](https://docs.cloud.google.com/iam/docs/keys-create-delete):
 
@@ -36,15 +36,13 @@ Se a chave vier com `\n` no lugar da quebra de linha, o programa converte isso a
 
 ## O que o programa grava sozinho
 
-Com esses campos preenchidos, **Salvar configurações** cria `credentials/chaves.json` e aponta `config.json` para `credentials/chaves.json`. O programa completa o arquivo com `type` igual a `service_account`, `client_id` vazio, `auth_uri`, `token_uri`, `auth_provider_x509_cert_url`, `client_x509_cert_url` e `universe_domain`. Esses itens não são digitados na tela.
+Com esses campos preenchidos, salvar cria `credentials/chaves.json` e aponta `config.json` para `credentials/chaves.json`. O programa completa o arquivo com `type` igual a `service_account`, `client_id` vazio, `auth_uri`, `token_uri`, `auth_provider_x509_cert_url`, `client_x509_cert_url` e `universe_domain`. Esses itens não são digitados na tela.
 
 ## Se você já tem o JSON baixado
 
-No mesmo bloco existe **Ou escolha um JSON já baixado** e a opção **Copiar o JSON para a pasta credentials**, marcada por padrão.
+Deixe **Não tenho o arquivo** desmarcado, clique em **Escolher arquivo...** e mantenha **Guardar uma cópia na pasta do aplicativo** marcado. Salve. O programa copia o JSON para `credentials/`, com o nome original, e grava esse caminho no `config.json`.
 
-Deixe Projeto, e-mail e chave privada em branco, escolha o arquivo e salve. O programa copia o JSON para `credentials/`, com o nome original, e grava esse caminho no `config.json`.
-
-Se qualquer um dos três campos da tela estiver preenchido, o programa ignora o arquivo escolhido e grava `credentials/chaves.json` a partir da tela.
+Com **Não tenho o arquivo** marcado, o programa grava `credentials/chaves.json` a partir dos campos da tela.
 
 ## O que não entra no chaves.json
 
