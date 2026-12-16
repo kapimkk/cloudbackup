@@ -49,9 +49,6 @@ public sealed class UpdateService
     /// <summary>Nome do repositório.</summary>
     public const string Repository = "cloudbackup";
 
-    /// <summary>Página das releases.</summary>
-    public const string ReleasesPage = "https://github.com/" + Owner + "/" + Repository + "/releases";
-
     /// <summary>Itens da pasta do app que pertencem ao usuário e nunca são sobrescritos.</summary>
     public static readonly IReadOnlyList<string> UserDataNames =
         ["config.json", "db_commands.json", "credentials", "tokens", "backup", "logs", "staging", "temp", "restaurados"];
@@ -111,17 +108,18 @@ public sealed class UpdateService
         {
             using var response = await _http.GetAsync(LatestUrl, cancellationToken).ConfigureAwait(false);
             if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
-                return new UpdateCheckResult(current, null, null, "Ainda não há nenhuma versão publicada no GitHub.");
+                return new UpdateCheckResult(current, null, null, "Ainda não há nenhuma versão publicada.");
 
             if ((int)response.StatusCode == 403)
-                return new UpdateCheckResult(current, null, null, "O GitHub limitou as consultas deste computador por agora. Tente de novo em uma hora.");
+                return new UpdateCheckResult(current, null, null, "O servidor de atualizações limitou as consultas deste computador por agora. Tente de novo em uma hora.");
 
             response.EnsureSuccessStatusCode();
             json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
         {
-            throw new BackupExecutionException("Não foi possível falar com o GitHub. Confira a internet e tente de novo. (" + exception.Message + ")", exception);
+            await _logger.LogWarningAsync("Consulta de atualização falhou: " + exception.Message, CancellationToken.None).ConfigureAwait(false);
+            throw new BackupExecutionException("Não foi possível procurar atualizações. Confira a internet e tente de novo.", exception);
         }
 
         var release = ParseRelease(json);
@@ -250,7 +248,7 @@ public sealed class UpdateService
         var root = document.RootElement;
         var tag = root.GetProperty("tag_name").GetString() ?? string.Empty;
         if (!TryParseVersion(tag, out var version))
-            throw new BackupExecutionException("A release do GitHub tem uma versão inválida: " + tag);
+            throw new BackupExecutionException("A versão publicada é inválida: " + tag);
 
         var assets = new List<ReleaseAsset>();
         if (root.TryGetProperty("assets", out var list) && list.ValueKind == JsonValueKind.Array)
@@ -277,7 +275,7 @@ public sealed class UpdateService
             version,
             root.TryGetProperty("name", out var name) ? name.GetString() ?? tag : tag,
             root.TryGetProperty("body", out var body) ? body.GetString() ?? string.Empty : string.Empty,
-            root.TryGetProperty("html_url", out var url) ? url.GetString() ?? ReleasesPage : ReleasesPage,
+            root.TryGetProperty("html_url", out var url) ? url.GetString() ?? string.Empty : string.Empty,
             published,
             assets);
     }
@@ -480,7 +478,7 @@ public sealed class UpdateService
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps
             || !(uri.Host.EndsWith("github.com", StringComparison.OrdinalIgnoreCase) || uri.Host.EndsWith("githubusercontent.com", StringComparison.OrdinalIgnoreCase)))
         {
-            throw new BackupExecutionException("O endereço do pacote não é do GitHub: " + url);
+            throw new BackupExecutionException("O pacote de atualização não vem do endereço oficial. Por segurança, nada foi baixado.");
         }
 
         var partial = destination + ".part";

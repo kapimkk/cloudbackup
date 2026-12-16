@@ -11,9 +11,8 @@ Menu lateral em grupos (clique na seta para abrir/fechar):
   Sistema: Configurações, Registros, Atualizar sistema
 Dúvidas: botão Ajuda (canto de cada tela) tem o passo a passo de cada tarefa.
 
-Atualizar: Sistema > Atualizar sistema > Atualizar agora. Baixa a versão nova do GitHub,
+Atualizar: Sistema > Atualizar sistema > Atualizar agora. Baixa a versão nova,
 confere o SHA-256, troca só o programa e abre de novo. Seus dados nesta pasta não mudam.
-Versões publicadas: https://github.com/kapimkk/cloudbackup/releases
 
 Linha de comando: CloudBackup --run | CloudBackup --run --job ID | CloudBackup --clean-logs | CloudBackup --help
 Se mover esta pasta depois de agendar, abra o painel e use Atualizar caminho no agendador (backup) e Ativar limpeza automática (logs).

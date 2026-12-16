@@ -35,6 +35,6 @@ public enum AppSection
     /// <summary>Ajuda passo a passo.</summary>
     Help = 9,
 
-    /// <summary>Atualizar o programa pelo GitHub.</summary>
+    /// <summary>Atualizar o programa.</summary>
     Update = 10
 }

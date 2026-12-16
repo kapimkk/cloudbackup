@@ -282,7 +282,7 @@ public partial class MainWindowViewModel : ObservableObject
                 ? "Pronto. Os backups ligados rodam no horário agendado."
                 : "Bem-vindo. Siga os passos da tela Início para deixar o backup automático.");
 
-        // Consulta o GitHub em segundo plano; sem internet, só a tela Atualizar sistema mostra o erro.
+        // Procura atualização em segundo plano; sem internet, só a tela Atualizar sistema mostra o erro.
         _ = _update.CheckInBackgroundAsync();
     }
 

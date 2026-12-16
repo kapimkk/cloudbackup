@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using CloudBackup.Infrastructure.Updates;
 using CloudBackup.UI.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -7,7 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace CloudBackup.UI.ViewModels;
 
 /// <summary>
-/// Tela "Atualizar sistema": consulta a última release no GitHub, baixa, confere e aplica.
+/// Tela "Atualizar sistema": consulta a última versão publicada, baixa, confere e aplica.
 /// </summary>
 public sealed partial class UpdateViewModel : ObservableObject
 {
@@ -33,12 +32,9 @@ public sealed partial class UpdateViewModel : ObservableObject
     /// <summary>Sistema deste pacote.</summary>
     public string RuntimeId { get; } = UpdateService.RuntimeId;
 
-    /// <summary>Endereço das versões publicadas.</summary>
-    public string ReleasesPage => UpdateService.ReleasesPage;
-
     /// <summary>Resultado da última consulta.</summary>
     [ObservableProperty]
-    private string _status = "Clique em Procurar atualização para consultar o GitHub.";
+    private string _status = "Clique em Procurar atualização para ver se há versão nova.";
 
     /// <summary>Última versão publicada.</summary>
     [ObservableProperty]
@@ -94,9 +90,9 @@ public sealed partial class UpdateViewModel : ObservableObject
             if (IsUpdateAvailable)
                 _activity.Info($"Nova versão {LatestVersion} disponível. Abra Sistema > Atualizar sistema.");
         }
-        catch (Exception exception)
+        catch (Exception)
         {
-            Status = "Não foi possível consultar o GitHub agora: " + exception.Message;
+            Status = "Não foi possível procurar atualizações agora. Confira a internet e tente de novo.";
         }
     }
 
@@ -138,7 +134,7 @@ public sealed partial class UpdateViewModel : ObservableObject
 
         var choice = await _desktop.ChooseAsync(
             "Atualizar o CloudBackup",
-            $"A versão {LatestVersion} será baixada do GitHub e conferida. Depois o programa fecha, troca os arquivos e abre de novo sozinho.\n\n"
+            $"A versão {LatestVersion} será baixada e conferida. Depois o programa fecha, troca os arquivos e abre de novo sozinho.\n\n"
             + "Suas configurações, contas, backups e logs não são alterados. Os agendamentos continuam funcionando.",
             ["Atualizar agora", "Cancelar"]);
         if (choice != 0)
@@ -175,23 +171,10 @@ public sealed partial class UpdateViewModel : ObservableObject
         }
     }
 
-    [RelayCommand]
-    private void OpenReleases()
-    {
-        try
-        {
-            Process.Start(new ProcessStartInfo(ReleasesPage) { UseShellExecute = true });
-        }
-        catch (Exception exception)
-        {
-            _activity.Error("Não foi possível abrir o navegador: " + exception.Message);
-        }
-    }
-
     private async Task RunCheckAsync()
     {
         IsBusy = true;
-        Status = "Consultando o GitHub...";
+        Status = "Procurando atualização...";
         try
         {
             var result = await _updates.CheckAsync();

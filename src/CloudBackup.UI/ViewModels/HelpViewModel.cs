@@ -207,9 +207,9 @@ public partial class HelpViewModel : ObservableObject
             "Ative o agendamento de novo nesse computador."),
 
         new("Atualizar o programa",
-            "Instala a versão mais nova do GitHub sem perder nada.",
+            "Instala a versão mais nova sem perder nada.",
             "IconUpdate", AppSection.Update, "Abrir Atualizar sistema",
-            "Ao abrir, o CloudBackup consulta o GitHub. Quando há versão nova aparece a etiqueta Nova em Sistema > Atualizar sistema.",
+            "Ao abrir, o CloudBackup procura versão nova. Quando há versão nova aparece a etiqueta Nova em Sistema > Atualizar sistema.",
             "Abra Atualizar sistema e leia O que mudou.",
             "Clique em Atualizar agora. O pacote é baixado e conferido (SHA-256).",
             "O programa fecha, troca os arquivos e abre sozinho já na versão nova.",

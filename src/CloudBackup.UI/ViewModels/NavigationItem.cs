@@ -125,7 +125,7 @@ public sealed partial class NavigationGroup : ObservableObject
             new("Sistema", "IconCog", false,
                 new NavigationItem("Configurações", "PostgreSQL, avisos e permissões", AppSection.Settings, "IconCog"),
                 new NavigationItem("Registros", "Histórico e detalhes", AppSection.Logs, "IconDocument"),
-                new NavigationItem("Atualizar sistema", "Nova versão pelo GitHub", AppSection.Update, "IconUpdate")),
+                new NavigationItem("Atualizar sistema", "Instalar a versão nova", AppSection.Update, "IconUpdate")),
             new("Ajuda", "IconHelp", true,
                 new NavigationItem("Ajuda", "Passo a passo do que fazer", AppSection.Help, "IconHelp"))
         ];
