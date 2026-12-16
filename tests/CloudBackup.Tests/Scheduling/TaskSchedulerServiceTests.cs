@@ -23,7 +23,7 @@ public sealed class TaskSchedulerServiceTests : TempWorkspace
             xmlText = File.ReadAllText(path, Encoding.Unicode);
             return ProcessResult.Completed(0);
         };
-        var service = new WindowsTaskSchedulerService(runner, Paths, new RecordingLogger());
+        var service = new WindowsTaskSchedulerService(runner, Paths, new RecordingLogger(), elevated: false);
         var settings = new ScheduleSettings
         {
             Enabled = true,
@@ -53,6 +53,24 @@ public sealed class TaskSchedulerServiceTests : TempWorkspace
         Assert.Equal(launch.WorkingDirectory, Value(document, "WorkingDirectory"));
         Assert.Contains("--run", Value(document, "Arguments"), StringComparison.Ordinal);
         Assert.False(File.Exists(Argument(call, "/XML")));
+    }
+
+    [Fact]
+    public async Task Windows_register_as_administrator_keeps_highest_privileges()
+    {
+        var runner = new ScriptedProcessRunner();
+        string? xmlText = null;
+        runner.Handle = execution =>
+        {
+            xmlText = File.ReadAllText(Argument(execution, "/XML"), Encoding.Unicode);
+            return ProcessResult.Completed(0);
+        };
+        var service = new WindowsTaskSchedulerService(runner, Paths, new RecordingLogger(), elevated: true);
+
+        await service.RegisterOrUpdateScheduleAsync(DailyAt("02:00"));
+
+        Assert.NotNull(xmlText);
+        Assert.Equal("HighestAvailable", Value(XDocument.Parse(xmlText), "RunLevel"));
     }
 
     [Fact]
@@ -89,7 +107,7 @@ public sealed class TaskSchedulerServiceTests : TempWorkspace
     public async Task Windows_query_reports_path_mismatch_and_access_denied()
     {
         var runner = new ScriptedProcessRunner();
-        var service = new WindowsTaskSchedulerService(runner, Paths, new RecordingLogger());
+        var service = new WindowsTaskSchedulerService(runner, Paths, new RecordingLogger(), elevated: false);
         runner.Handle = _ => ProcessResult.Completed(1, string.Empty, "ERROR: The system cannot find the file specified.");
 
         var missing = await service.GetStatusAsync();
@@ -118,7 +136,7 @@ public sealed class TaskSchedulerServiceTests : TempWorkspace
     public async Task Windows_delete_uses_force_and_accepts_an_already_missing_task()
     {
         var runner = new ScriptedProcessRunner { Handle = _ => ProcessResult.Completed(1, string.Empty, "ERROR: The system cannot find the file specified.") };
-        var service = new WindowsTaskSchedulerService(runner, Paths, new RecordingLogger());
+        var service = new WindowsTaskSchedulerService(runner, Paths, new RecordingLogger(), elevated: false);
 
         await service.UnregisterScheduleAsync();
 

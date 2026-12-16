@@ -12,9 +12,11 @@ namespace CloudBackup.Infrastructure.Scheduling;
 /// <summary>
 /// Registra a tarefa no Agendador do Windows com schtasks e um XML, sem pedir elevação.
 /// </summary>
-public sealed class WindowsTaskSchedulerService(IProcessRunner processRunner, PortablePaths paths, ILoggerService logger, ScheduleProfile? profile = null) : ITaskSchedulerService
+/// <remarks><paramref name="elevated"/> só é passado nos testes; o padrão é o processo atual estar como administrador.</remarks>
+public sealed class WindowsTaskSchedulerService(IProcessRunner processRunner, PortablePaths paths, ILoggerService logger, ScheduleProfile? profile = null, bool? elevated = null) : ITaskSchedulerService
 {
     private readonly ScheduleProfile _profile = profile ?? ScheduleProfile.Backup;
+    private readonly bool _elevated = elevated ?? Security.Elevation.IsElevated;
 
     /// <summary>Nome fixo da tarefa, dentro da pasta CloudBackupPortable.</summary>
     public const string TaskName = @"\CloudBackupPortable\AutoBackup";
@@ -94,7 +96,7 @@ public sealed class WindowsTaskSchedulerService(IProcessRunner processRunner, Po
             launch,
             CurrentUser(),
             _profile.Description,
-            highestPrivileges: Security.Elevation.IsElevated);
+            highestPrivileges: _elevated);
         var writerSettings = new XmlWriterSettings
         {
             Encoding = SchtasksXmlEncoding,
@@ -207,10 +209,10 @@ public sealed class WindowsTaskSchedulerService(IProcessRunner processRunner, Po
             || text.Contains("não existe", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static BackupExecutionException AccessDenied()
+    private BackupExecutionException AccessDenied()
     {
         return new BackupExecutionException(
-            Security.Elevation.IsElevated
+            _elevated
                 ? "O Agendador de Tarefas recusou o pedido mesmo como administrador. A política do computador pode estar bloqueando o schtasks."
                 : "O Agendador de Tarefas recusou o pedido. Se a tarefa foi criada antes com o CloudBackup aberto como administrador, use 'Reabrir como administrador' para alterá-la ou removê-la. A política do computador também pode bloquear o schtasks.");
     }
