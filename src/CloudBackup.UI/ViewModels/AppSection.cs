@@ -30,5 +30,8 @@ public enum AppSection
     Restore = 7,
 
     /// <summary>Limpeza de logs.</summary>
-    LogCleanup = 8
+    LogCleanup = 8,
+
+    /// <summary>Ajuda passo a passo.</summary>
+    Help = 9
 }

@@ -102,6 +102,7 @@ internal static class AppHost
             services.AddSingleton<CloudConfigViewModel>();
             services.AddSingleton<SchedulerViewModel>();
             services.AddSingleton<HomeViewModel>();
+            services.AddSingleton<HelpViewModel>();
             services.AddSingleton<RestoreViewModel>();
             services.AddSingleton<LogCleanupViewModel>();
             services.AddSingleton<MainWindowViewModel>();

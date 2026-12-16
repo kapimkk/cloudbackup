@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:CloudBackup.UI.ViewModels"
         xmlns:views="using:CloudBackup.UI.Views"
+        xmlns:svc="using:CloudBackup.UI.Services"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
@@ -15,45 +16,87 @@
         MinWidth="1040"
         MinHeight="680"
         WindowStartupLocation="CenterScreen"
-        Background="#111111"
-        Foreground="#F2F2F2">
+        Background="#0F1115"
+        Foreground="#EEF1F6">
 
-  <Grid ColumnDefinitions="248,*">
-    <Border Grid.Column="0" Background="#0A0A0A" Padding="18,22" BorderBrush="#2A2A2A" BorderThickness="0,0,1,0">
+  <Grid ColumnDefinitions="264,*">
+    <Border Grid.Column="0" Background="#0B0D11" Padding="14,20" BorderBrush="#1E222B" BorderThickness="0,0,1,0">
       <DockPanel>
-        <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,22">
-          <Border Width="48" Height="48" CornerRadius="12" Background="#1A1A1A" BorderBrush="#3A3A3A" BorderThickness="1" HorizontalAlignment="Left">
-            <Viewbox Width="28" Height="28" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <Canvas Width="24" Height="24">
-                <Path Fill="#D0D0D0" Data="M4,8 L4,20 Q4,22 6,22 L18,22 Q20,22 20,20 L20,8 Z"/>
-                <Path Fill="#F2F2F2" Data="M3,7 L12,3 L21,7 L12,11 Z"/>
-                <Path Fill="#111111" Data="M11,12 L13,12 L13,16 L16,16 L12,20 L8,16 L11,16 Z"/>
-              </Canvas>
-            </Viewbox>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" Margin="6,0,0,18">
+          <Border Width="44" Height="44" CornerRadius="12">
+            <Border.Background>
+              <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                <GradientStop Offset="0" Color="#4C8DFF"/>
+                <GradientStop Offset="1" Color="#7B5CFF"/>
+              </LinearGradientBrush>
+            </Border.Background>
+            <PathIcon Data="{StaticResource IconCloudUpload}" Width="24" Height="24" Foreground="White"/>
           </Border>
-          <TextBlock Text="CloudBackup" FontSize="22" FontWeight="SemiBold"/>
-          <TextBlock Text="Portable" Classes="muted"/>
-        </StackPanel>
+          <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Spacing="0">
+            <TextBlock Text="CloudBackup" FontSize="19" FontWeight="Bold"/>
+            <TextBlock Text="{Binding AppVersion, StringFormat='Portable · versão {0}'}" Classes="muted" FontSize="11"/>
+          </StackPanel>
+        </Grid>
 
-        <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,18,0,0">
-          <TextBlock Text="{Binding AppVersion, StringFormat='Versão {0}'}" Classes="muted"/>
-          <TextBlock Text="{Binding PortableRoot}" TextWrapping="Wrap" Classes="mono" FontSize="10" Foreground="#777777"
-                     ToolTip.Tip="Pasta onde o aplicativo guarda configuração, credenciais e registros."/>
-        </StackPanel>
-
-        <ListBox Classes="nav"
-                 ItemsSource="{Binding Sections}"
-                 SelectedItem="{Binding SelectedNavigation, Mode=TwoWay}"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-          <ListBox.ItemTemplate>
-            <DataTemplate x:DataType="vm:NavigationItem">
-              <StackPanel Spacing="2">
-                <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
-                <TextBlock Text="{Binding Caption}" Classes="muted"/>
+        <Border DockPanel.Dock="Bottom" Classes="card" Padding="12" Margin="0,14,0,0">
+          <StackPanel Spacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Border Classes="dot ok" IsVisible="{Binding Home.AllDone}"/>
+              <Border Classes="dot pending" IsVisible="{Binding !Home.AllDone}"/>
+              <TextBlock Text="{Binding EnabledJobCount, StringFormat='{}{0} backup(s) ligado(s)'}" FontSize="12" FontWeight="SemiBold"/>
+            </StackPanel>
+            <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    Command="{Binding RunAllCommand}"
+                    ToolTip.Tip="Salva as tarefas e roda agora todos os backups ligados.">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <PathIcon Data="{StaticResource IconPlay}" Width="14" Height="14" Foreground="White"/>
+                <TextBlock Text="Fazer backup agora"/>
               </StackPanel>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
+            </Button>
+            <TextBlock Text="{Binding PortableRoot}" TextWrapping="Wrap" Classes="mono" FontSize="10" Foreground="#5E6678"
+                       ToolTip.Tip="Pasta onde o aplicativo guarda configuração, credenciais e registros."/>
+          </StackPanel>
+        </Border>
+
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl ItemsSource="{Binding Groups}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:NavigationGroup">
+                <StackPanel>
+                  <Button Classes="nav-group" IsVisible="{Binding HasHeader}" Command="{Binding ToggleCommand}" AutomationProperties.Name="{Binding Title}"
+                          ToolTip.Tip="Abrir ou fechar este grupo">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                      <PathIcon Data="{Binding Icon, Converter={x:Static svc:IconConverter.Instance}}" Width="13" Height="13" Foreground="#8C96AA"/>
+                      <TextBlock Grid.Column="1" Classes="group-title" Margin="8,0,0,0" Text="{Binding Title}" VerticalAlignment="Center"/>
+                      <PathIcon Grid.Column="2" Classes="chevron" Classes.open="{Binding IsExpanded}" Data="{StaticResource IconChevron}"/>
+                    </Grid>
+                  </Button>
+                  <ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding ShowItems}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:NavigationItem">
+                        <Button Classes="nav-item" Classes.selected="{Binding IsSelected}" AutomationProperties.Name="{Binding Title}"
+                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenSectionCommand}"
+                                CommandParameter="{Binding}">
+                          <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                            <Border Classes="nav-accent"/>
+                            <PathIcon Grid.Column="1" Classes="nav-icon" Data="{Binding Icon, Converter={x:Static svc:IconConverter.Instance}}"/>
+                            <StackPanel Grid.Column="2" Margin="12,0,0,0" Spacing="1" VerticalAlignment="Center">
+                              <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                              <TextBlock Text="{Binding Caption}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                            <PathIcon Grid.Column="3" Data="{StaticResource IconCheck}" Width="14" Height="14" Foreground="#3FB672"
+                                      IsVisible="{Binding IsDoneVisible}" ToolTip.Tip="Passo concluído"/>
+                            <Border Grid.Column="3" Classes="dot pending" IsVisible="{Binding IsPending}" ToolTip.Tip="Passo pendente"/>
+                          </Grid>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
       </DockPanel>
     </Border>
 
@@ -62,15 +105,17 @@
                    IsIndeterminate="True"
                    IsVisible="{Binding Activity.IsRunning}"/>
 
-      <Grid Grid.Row="1" Margin="28,18,28,0" ColumnDefinitions="*,Auto">
+      <Grid Grid.Row="1" Margin="30,22,30,0" ColumnDefinitions="*,Auto">
         <StackPanel Spacing="8">
-          <StackPanel Orientation="Horizontal" Spacing="10">
-            <TextBlock Classes="section-title" Text="{Binding SelectedNavigation.Title}" VerticalAlignment="Center"/>
-            <Border Classes="badge" VerticalAlignment="Center" ToolTip.Tip="Backups ligados: entram no Fazer backup agora e no agendamento.">
-              <TextBlock Text="{Binding EnabledJobCount, StringFormat='{}{0} backup(s) ligado(s)'}"/>
+          <Grid ColumnDefinitions="Auto,*">
+            <Border Classes="icon-bubble" Width="46" Height="46" VerticalAlignment="Center">
+              <PathIcon Data="{Binding SelectedNavigation.Icon, Converter={x:Static svc:IconConverter.Instance}}" Width="22" Height="22"/>
             </Border>
-          </StackPanel>
-          <TextBlock Classes="muted" Text="{Binding SelectedNavigation.Caption}"/>
+            <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center" Spacing="2">
+              <TextBlock Classes="section-title" Text="{Binding SelectedNavigation.Title}"/>
+              <TextBlock Classes="muted" FontSize="13" Text="{Binding SelectedNavigation.Caption}"/>
+            </StackPanel>
+          </Grid>
           <Border Classes="banner success" IsVisible="{Binding Activity.IsSuccess}">
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Text="{Binding Activity.Message}" TextWrapping="Wrap" VerticalAlignment="Center"/>
@@ -89,15 +134,23 @@
                      IsVisible="{Binding Activity.ShowStatusLine}"/>
         </StackPanel>
         <Button Grid.Column="1"
-                Classes="primary"
                 VerticalAlignment="Top"
-                Content="Fazer backup agora"
-                Command="{Binding RunAllCommand}"
-                IsVisible="{Binding !IsHomeSelected}"
-                ToolTip.Tip="Salva as tarefas e roda agora todos os backups ligados."/>
+                Command="{Binding OpenModuleCommand}"
+                CommandParameter="{x:Static vm:AppSection.Help}"
+                IsVisible="{Binding !IsHelpSelected}"
+                AutomationProperties.Name="Ajuda"
+                ToolTip.Tip="Passo a passo do que fazer">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{StaticResource IconHelp}" Width="16" Height="16" Foreground="#7FB0FF"/>
+            <TextBlock Text="Ajuda"/>
+          </StackPanel>
+        </Button>
       </Grid>
 
-      <Panel Grid.Row="2" Margin="28,16,28,18">
+      <Panel Grid.Row="2" Margin="30,18,30,20">
+        <Panel IsVisible="{Binding IsHelpSelected}">
+          <views:HelpView DataContext="{Binding Help}"/>
+        </Panel>
         <Panel IsVisible="{Binding IsHomeSelected}">
           <views:HomeView DataContext="{Binding Home}"/>
         </Panel>

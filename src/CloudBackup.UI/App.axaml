@@ -2,16 +2,168 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="CloudBackup.UI.App"
              RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <!-- Ícones (Material Design Icons, Apache 2.0) -->
+    <StreamGeometry x:Key="IconHome">M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z</StreamGeometry>
+    <StreamGeometry x:Key="IconCloud">M19.35,10.04C18.67,6.59 15.64,4 12,4C9.11,4 6.6,5.64 5.35,8.04C2.34,8.36 0,10.91 0,14A6,6 0 0,0 6,20H19A5,5 0 0,0 24,15C24,12.36 21.95,10.22 19.35,10.04Z</StreamGeometry>
+    <StreamGeometry x:Key="IconCloudUpload">M14,13V17H10V13H7L12,8L17,13M19.35,10.03C18.67,6.59 15.64,4 12,4C9.11,4 6.6,5.64 5.35,8.03C2.34,8.36 0,10.9 0,14A6,6 0 0,0 6,20H19A5,5 0 0,0 24,15C24,12.36 21.95,10.22 19.35,10.03Z</StreamGeometry>
+    <StreamGeometry x:Key="IconDatabase">M12,3C7.58,3 4,4.79 4,7C4,9.21 7.58,11 12,11C16.42,11 20,9.21 20,7C20,4.79 16.42,3 12,3M4,9V12C4,14.21 7.58,16 12,16C16.42,16 20,14.21 20,12V9C20,11.21 16.42,13 12,13C7.58,13 4,11.21 4,9M4,14V17C4,19.21 7.58,21 12,21C16.42,21 20,19.21 20,17V14C20,16.21 16.42,18 12,18C7.58,18 4,16.21 4,14Z</StreamGeometry>
+    <StreamGeometry x:Key="IconClock">M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M16.2,16.2L11,13V7H12.5V12.2L17,14.9L16.2,16.2Z</StreamGeometry>
+    <StreamGeometry x:Key="IconSend">M2,21L23,12L2,3V10L17,12L2,14V21Z</StreamGeometry>
+    <StreamGeometry x:Key="IconDownload">M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z</StreamGeometry>
+    <StreamGeometry x:Key="IconBroom">M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z</StreamGeometry>
+    <StreamGeometry x:Key="IconCog">M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z</StreamGeometry>
+    <StreamGeometry x:Key="IconDocument">M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M18,20H6V4H13V9H18V20M8,12H16V14H8V12M8,16H16V18H8V16Z</StreamGeometry>
+    <StreamGeometry x:Key="IconHelp">M15.07,11.25L14.17,12.17C13.45,12.89 13,13.5 13,15H11V14.5C11,13.39 11.45,12.39 12.17,11.67L13.41,10.41C13.78,10.05 14,9.55 14,9C14,7.89 13.1,7 12,7A2,2 0 0,0 10,9H8A4,4 0 0,1 12,5A4,4 0 0,1 16,9C16,9.88 15.64,10.67 15.07,11.25M13,19H11V17H13M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12C22,6.47 17.5,2 12,2Z</StreamGeometry>
+    <StreamGeometry x:Key="IconWrench">M22.7,19L13.6,9.9C14.5,7.6 14,4.9 12.1,3C10.1,1 7.1,0.6 4.7,1.7L9,6L6,9L1.6,4.7C0.4,7.1 0.9,10.1 2.9,12.1C4.8,14 7.5,14.5 9.8,13.6L18.9,22.7C19.3,23.1 19.9,23.1 20.3,22.7L22.6,20.4C23.1,20 23.1,19.3 22.7,19Z</StreamGeometry>
+    <StreamGeometry x:Key="IconChevron">M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z</StreamGeometry>
+    <StreamGeometry x:Key="IconArrow">M4,11V13H16L10.5,18.5L11.92,19.92L19.84,12L11.92,4.08L10.5,5.5L16,11H4Z</StreamGeometry>
+    <StreamGeometry x:Key="IconCheck">M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z</StreamGeometry>
+    <StreamGeometry x:Key="IconPlay">M8,5.14V19.14L19,12.14L8,5.14Z</StreamGeometry>
+  </Application.Resources>
+
   <Application.Styles>
-    <FluentTheme />
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark" Accent="#4C8DFF" RegionColor="#0F1115" AltHigh="#0F1115" ChromeMedium="#1D212A" ChromeMediumLow="#171A21" ChromeLow="#14171D" ListLow="#1C2029" ListMedium="#252A35" BaseLow="#2B303C"/>
+      </FluentTheme.Palettes>
+    </FluentTheme>
+
+    <!-- Barra lateral -->
+    <Style Selector="Button.nav-group">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Padding" Value="10,8"/>
+      <Setter Property="Margin" Value="0,10,0,2"/>
+      <Setter Property="CornerRadius" Value="8"/>
+    </Style>
+    <Style Selector="Button.nav-group:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#161A22"/>
+    </Style>
+    <Style Selector="Button.nav-group TextBlock.group-title">
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="Foreground" Value="#8C96AA"/>
+      <Setter Property="LetterSpacing" Value="1"/>
+    </Style>
+    <Style Selector="PathIcon.chevron">
+      <Setter Property="Width" Value="14"/>
+      <Setter Property="Height" Value="14"/>
+      <Setter Property="Foreground" Value="#8C96AA"/>
+      <Setter Property="RenderTransform" Value="rotate(0deg)"/>
+      <Setter Property="Transitions">
+        <Transitions>
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15"/>
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="PathIcon.chevron.open">
+      <Setter Property="RenderTransform" Value="rotate(90deg)"/>
+    </Style>
+
+    <Style Selector="Button.nav-item">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Padding" Value="10,9"/>
+      <Setter Property="Margin" Value="0,1"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="Button.nav-item:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#1A1F2A"/>
+    </Style>
+    <Style Selector="Button.nav-item.selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="#1C2B4A"/>
+    </Style>
+    <Style Selector="Button.nav-item.selected:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#223560"/>
+    </Style>
+    <Style Selector="Button.nav-item PathIcon.nav-icon">
+      <Setter Property="Width" Value="18"/>
+      <Setter Property="Height" Value="18"/>
+      <Setter Property="Foreground" Value="#9AA4B8"/>
+    </Style>
+    <Style Selector="Button.nav-item.selected PathIcon.nav-icon">
+      <Setter Property="Foreground" Value="#7FB0FF"/>
+    </Style>
+    <Style Selector="Border.nav-accent">
+      <Setter Property="Width" Value="3"/>
+      <Setter Property="CornerRadius" Value="2"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Margin" Value="0,2,8,2"/>
+    </Style>
+    <Style Selector="Button.nav-item.selected Border.nav-accent">
+      <Setter Property="Background" Value="#4C8DFF"/>
+    </Style>
+
+    <!-- Ícone em círculo colorido -->
+    <Style Selector="Border.icon-bubble">
+      <Setter Property="Width" Value="40"/>
+      <Setter Property="Height" Value="40"/>
+      <Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="Background" Value="#1C2B4A"/>
+    </Style>
+    <Style Selector="Border.icon-bubble PathIcon">
+      <Setter Property="Width" Value="20"/>
+      <Setter Property="Height" Value="20"/>
+      <Setter Property="Foreground" Value="#7FB0FF"/>
+    </Style>
+    <Style Selector="Border.icon-bubble.green">
+      <Setter Property="Background" Value="#16301F"/>
+    </Style>
+    <Style Selector="Border.icon-bubble.green PathIcon">
+      <Setter Property="Foreground" Value="#5FD08A"/>
+    </Style>
+    <Style Selector="Border.icon-bubble.amber">
+      <Setter Property="Background" Value="#33290F"/>
+    </Style>
+    <Style Selector="Border.icon-bubble.amber PathIcon">
+      <Setter Property="Foreground" Value="#F0C14B"/>
+    </Style>
+    <Style Selector="Border.icon-bubble.purple">
+      <Setter Property="Background" Value="#2A1E40"/>
+    </Style>
+    <Style Selector="Border.icon-bubble.purple PathIcon">
+      <Setter Property="Foreground" Value="#B48CFF"/>
+    </Style>
+
+    <!-- Bloco clicável de módulo (Início) -->
+    <Style Selector="Button.tile">
+      <Setter Property="Background" Value="#171A21"/>
+      <Setter Property="BorderBrush" Value="#262B36"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="14"/>
+      <Setter Property="Padding" Value="16"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="VerticalAlignment" Value="Stretch"/>
+      <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="Button.tile:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#1B2130"/>
+      <Setter Property="BorderBrush" Value="#4C8DFF"/>
+    </Style>
+    <Style Selector="PathIcon.arrow">
+      <Setter Property="Width" Value="16"/>
+      <Setter Property="Height" Value="16"/>
+      <Setter Property="Foreground" Value="#7FB0FF"/>
+    </Style>
+
+    <!-- Expander com seta (Ajuda e seções avançadas) -->
+    <Style Selector="Expander">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="CornerRadius" Value="12"/>
+    </Style>
 
     <Style Selector="TextBlock.muted">
-      <Setter Property="Foreground" Value="#9A9A9A"/>
+      <Setter Property="Foreground" Value="#9AA4B8"/>
       <Setter Property="FontSize" Value="12"/>
     </Style>
 
     <Style Selector="TextBlock.section-title">
-      <Setter Property="FontSize" Value="28"/>
+      <Setter Property="FontSize" Value="24"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Foreground" Value="#F2F2F2"/>
     </Style>
@@ -23,16 +175,16 @@
     </Style>
 
     <Style Selector="Border.card">
-      <Setter Property="Background" Value="#1A1A1A"/>
-      <Setter Property="BorderBrush" Value="#333333"/>
+      <Setter Property="Background" Value="#171A21"/>
+      <Setter Property="BorderBrush" Value="#262B36"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="CornerRadius" Value="14"/>
       <Setter Property="Padding" Value="16"/>
     </Style>
 
     <Style Selector="Border.danger">
-      <Setter Property="Background" Value="#242424"/>
-      <Setter Property="BorderBrush" Value="#5A5A5A"/>
+      <Setter Property="Background" Value="#2A1717"/>
+      <Setter Property="BorderBrush" Value="#8A3B3B"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="10"/>
       <Setter Property="Padding" Value="12"/>
@@ -45,8 +197,8 @@
     </Style>
 
     <Style Selector="Border.banner.warning">
-      <Setter Property="Background" Value="#2A2A2A"/>
-      <Setter Property="BorderBrush" Value="#6E6E6E"/>
+      <Setter Property="Background" Value="#2B2410"/>
+      <Setter Property="BorderBrush" Value="#7A6420"/>
     </Style>
 
     <Style Selector="Border.banner.warning TextBlock">
@@ -69,16 +221,22 @@
     </Style>
 
     <Style Selector="Border.card.hero">
-      <Setter Property="Padding" Value="20"/>
-      <Setter Property="Background" Value="#1E1E1E"/>
+      <Setter Property="Padding" Value="22"/>
+      <Setter Property="BorderBrush" Value="#2E4A7E"/>
+      <Setter Property="Background">
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Offset="0" Color="#1C2B4A"/>
+          <GradientStop Offset="1" Color="#171A21"/>
+        </LinearGradientBrush>
+      </Setter>
     </Style>
 
     <Style Selector="Border.step-number">
       <Setter Property="Width" Value="34"/>
       <Setter Property="Height" Value="34"/>
       <Setter Property="CornerRadius" Value="17"/>
-      <Setter Property="Background" Value="#2A2A2A"/>
-      <Setter Property="BorderBrush" Value="#555555"/>
+      <Setter Property="Background" Value="#1C2B4A"/>
+      <Setter Property="BorderBrush" Value="#3A5B9A"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
@@ -102,11 +260,11 @@
     </Style>
 
     <Style Selector="Border.dot.ok">
-      <Setter Property="Background" Value="#4CAF6A"/>
+      <Setter Property="Background" Value="#3FB672"/>
     </Style>
 
     <Style Selector="Border.dot.pending">
-      <Setter Property="Background" Value="#C9A227"/>
+      <Setter Property="Background" Value="#E0B341"/>
     </Style>
 
     <Style Selector="Button.close">
@@ -122,32 +280,47 @@
     </Style>
 
     <Style Selector="Border.badge">
-      <Setter Property="Background" Value="#222222"/>
+      <Setter Property="Background" Value="#1C2B4A"/>
       <Setter Property="CornerRadius" Value="999"/>
-      <Setter Property="Padding" Value="8,2"/>
+      <Setter Property="Padding" Value="10,3"/>
     </Style>
 
     <Style Selector="Border.badge.on">
-      <Setter Property="Background" Value="#333333"/>
+      <Setter Property="Background" Value="#1C2B4A"/>
     </Style>
 
     <Style Selector="Border.badge TextBlock">
       <Setter Property="FontSize" Value="11"/>
-      <Setter Property="Foreground" Value="#D4D4D4"/>
+      <Setter Property="Foreground" Value="#BFD4FF"/>
     </Style>
 
     <Style Selector="ProgressBar.status">
       <Setter Property="Height" Value="4"/>
-      <Setter Property="Foreground" Value="#E8E8E8"/>
-      <Setter Property="Background" Value="#222222"/>
+      <Setter Property="Foreground" Value="#4C8DFF"/>
+      <Setter Property="Background" Value="#171A21"/>
+    </Style>
+
+    <Style Selector="Button">
+      <Setter Property="CornerRadius" Value="8"/>
     </Style>
 
     <Style Selector="Button.primary">
-      <Setter Property="Background" Value="#E8E8E8"/>
-      <Setter Property="Foreground" Value="#111111"/>
+      <Setter Property="Background" Value="#4C8DFF"/>
+      <Setter Property="Foreground" Value="White"/>
       <Setter Property="Padding" Value="16,10"/>
-      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="CornerRadius" Value="10"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#6AA0FF"/>
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="Button.primary:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="#3B76E0"/>
+    </Style>
+    <Style Selector="Button.primary:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="#26324A"/>
+      <Setter Property="Foreground" Value="#8C96AA"/>
     </Style>
 
     <Style Selector="ListBox.nav">
@@ -162,11 +335,11 @@
     </Style>
 
     <Style Selector="ListBox.nav ListBoxItem:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#222222"/>
+      <Setter Property="Background" Value="#1A1F2A"/>
     </Style>
 
     <Style Selector="ListBox.nav ListBoxItem:selected /template/ ContentPresenter">
-      <Setter Property="Background" Value="#333333"/>
+      <Setter Property="Background" Value="#1C2B4A"/>
     </Style>
 
     <Style Selector="TextBox.mono">

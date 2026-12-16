@@ -12,6 +12,7 @@ namespace CloudBackup.UI.ViewModels;
 public partial class MainWindowViewModel : ObservableObject
 {
     private readonly HomeViewModel _home;
+    private readonly HelpViewModel _help;
     private readonly RestoreViewModel _restore;
     private readonly LogCleanupViewModel _cleanup;
     private readonly SendDeskViewModel _send;
@@ -29,6 +30,7 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>Cria a casca com os quatro módulos.</summary>
     public MainWindowViewModel(
         HomeViewModel home,
+        HelpViewModel help,
         RestoreViewModel restore,
         LogCleanupViewModel cleanup,
         SendDeskViewModel send,
@@ -44,6 +46,7 @@ public partial class MainWindowViewModel : ObservableObject
         PortablePaths paths)
     {
         _home = home;
+        _help = help;
         _restore = restore;
         _cleanup = cleanup;
         _send = send;
@@ -57,9 +60,12 @@ public partial class MainWindowViewModel : ObservableObject
         _activity = activity;
         _startup = startup;
         _paths = paths;
-        Sections = NavigationItem.CreateAll();
+        Groups = NavigationGroup.CreateAll();
+        Sections = Groups.SelectMany(group => group.Items).ToList();
         SelectedNavigation = Sections[0];
         _home.NavigateRequested += (_, section) => NavigateTo(section);
+        _help.NavigateRequested += (_, section) => NavigateTo(section);
+        _home.PropertyChanged += (_, _) => RefreshStepStatus();
         _activity.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(UiActivity.IsRunning))
@@ -80,8 +86,43 @@ public partial class MainWindowViewModel : ObservableObject
         };
     }
 
-    /// <summary>Itens da barra lateral.</summary>
+    /// <summary>Itens da barra lateral, em ordem.</summary>
     public IReadOnlyList<NavigationItem> Sections { get; }
+
+    /// <summary>Grupos da barra lateral, com seta para abrir e fechar.</summary>
+    public IReadOnlyList<NavigationGroup> Groups { get; }
+
+    /// <summary>Módulo de ajuda.</summary>
+    public HelpViewModel Help => _help;
+
+    /// <summary>Ajuda visível.</summary>
+    public bool IsHelpSelected => SelectedSection == AppSection.Help;
+
+    /// <summary>Abre um módulo clicado na barra lateral.</summary>
+    [RelayCommand]
+    private void OpenSection(NavigationItem? item)
+    {
+        if (item is not null)
+            SelectedNavigation = item;
+    }
+
+    /// <summary>Abre um módulo pelo nome (usado pelos blocos do Início).</summary>
+    [RelayCommand]
+    private void OpenModule(AppSection section) => NavigateTo(section);
+
+    private void RefreshStepStatus()
+    {
+        foreach (var item in Sections)
+        {
+            item.IsDone = item.Section switch
+            {
+                AppSection.GoogleDrive => _home.DriveDone,
+                AppSection.Jobs => _home.JobsDone,
+                AppSection.Schedule => _home.ScheduleDone,
+                _ => item.IsDone
+            };
+        }
+    }
 
     /// <summary>Aba de restauração.</summary>
     public RestoreViewModel Restore => _restore;
@@ -207,6 +248,12 @@ public partial class MainWindowViewModel : ObservableObject
             return;
 
         SelectedSection = value.Section;
+        foreach (var item in Sections)
+            item.IsSelected = ReferenceEquals(item, value);
+        var group = Groups.FirstOrDefault(candidate => candidate.Items.Contains(value));
+        if (group is not null)
+            group.IsExpanded = true;
+
         if (value.Section == AppSection.Home)
             _home.Refresh();
 
@@ -238,6 +285,7 @@ public partial class MainWindowViewModel : ObservableObject
     partial void OnSelectedSectionChanged(AppSection value)
     {
         OnPropertyChanged(nameof(IsHomeSelected));
+        OnPropertyChanged(nameof(IsHelpSelected));
         OnPropertyChanged(nameof(IsRestoreSelected));
         OnPropertyChanged(nameof(IsCleanupSelected));
         OnPropertyChanged(nameof(IsSendSelected));

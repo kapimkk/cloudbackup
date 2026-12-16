@@ -74,6 +74,12 @@ public partial class HomeViewModel : ObservableObject
     /// <summary>Todos os passos prontos.</summary>
     public bool AllDone => DriveDone && JobsDone && ScheduleDone;
 
+    /// <summary>Passos concluídos (0 a 3).</summary>
+    public int StepsDone => (DriveDone ? 1 : 0) + (JobsDone ? 1 : 0) + (ScheduleDone ? 1 : 0);
+
+    /// <summary>Texto do progresso.</summary>
+    public string StepsText => StepsDone + " de 3 passos concluídos";
+
     /// <summary>Frase de topo.</summary>
     public string Headline => AllDone
         ? "Tudo pronto. Seus backups estão automáticos."
@@ -218,6 +224,8 @@ public partial class HomeViewModel : ObservableObject
 
     private void NotifyAll()
     {
+        OnPropertyChanged(nameof(StepsDone));
+        OnPropertyChanged(nameof(StepsText));
         OnPropertyChanged(nameof(DriveDone));
         OnPropertyChanged(nameof(DriveStatus));
         OnPropertyChanged(nameof(JobsDone));
