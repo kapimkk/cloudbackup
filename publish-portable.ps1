@@ -2,11 +2,18 @@
 #   .\publish-portable.ps1                 pastas em dist\ (uso local, preserva dados do usuário)
 #   .\publish-portable.ps1 -Package        também gera os pacotes de release em release\
 #   .\publish-portable.ps1 -NoSign         não assina (o GitHub Actions usa isto sem certificado)
+#   .\publish-portable.ps1 -Version 1.4.3  grava essa versão no executável e nos pacotes
+#                                          (o workflow de release calcula o número sozinho)
 # Assinatura no CI: defina os segredos CODESIGN_PFX_BASE64 e CODESIGN_PASSWORD.
 param(
     [switch]$Package,
-    [switch]$NoSign
+    [switch]$NoSign,
+    [string]$Version
 )
+
+if ($Version -and $Version -notmatch '^\d+\.\d+\.\d+$') {
+    throw "Versão inválida: $Version (use o formato 1.2.3)."
+}
 
 $ErrorActionPreference = "Stop"
 
@@ -65,6 +72,9 @@ function Invoke-PortablePublish {
         [Parameter(Mandatory = $true)][string]$Output
     )
 
+    $versionArgs = @()
+    if ($Version) { $versionArgs = @("-p:Version=$Version") }
+
     dotnet publish (Join-Path $Root "src\CloudBackup.UI\CloudBackup.UI.csproj") `
         -c Release `
         -r $Runtime `
@@ -76,6 +86,7 @@ function Invoke-PortablePublish {
         -p:Deterministic=true `
         -p:DebugType=None `
         -p:DebugSymbols=false `
+        @versionArgs `
         -o $Output
 
     if ($LASTEXITCODE -ne 0) {
@@ -221,8 +232,10 @@ Write-Sha256Sums -Output (Join-Path $Root "dist\CloudBackupPortable-linux-x64")
 
 if ($Package) {
     # Pacotes de release: só os arquivos do programa, nunca dados do usuário.
-    [xml]$props = Get-Content (Join-Path $Root "Directory.Build.props")
-    $Version = ($props.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
+    if (-not $Version) {
+        [xml]$props = Get-Content (Join-Path $Root "Directory.Build.props")
+        $Version = ($props.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
+    }
     $ReleaseDir = Join-Path $Root "release"
     if (Test-Path $ReleaseDir) { Remove-Item $ReleaseDir -Recurse -Force }
     New-Item -ItemType Directory -Force -Path $ReleaseDir | Out-Null

@@ -103,7 +103,7 @@ A seção de agendamento mostra `ScheduleStatusInfo`. **Configurar no agendador 
 
 Na interface, `UpdateViewModel` (tela **Sistema > Atualizar sistema**) consulta em segundo plano ao abrir, coloca a etiqueta **Nova** no item do menu, pede confirmação, mostra o progresso do download e, antes de fechar, passa por `MainWindowViewModel.ConfirmCloseForUpdateAsync`, que oferece salvar alterações pendentes.
 
-O lado do GitHub fica em `.github/workflows/release.yml`: em cada push na `main` que traga uma versão sem tag, roda os testes, chama `publish-portable.ps1 -Package -NoSign` (assina se os segredos `CODESIGN_PFX_BASE64` e `CODESIGN_PASSWORD` existirem) e cria a release `vX.Y.Z` com os dois `.zip` e o `SHA256SUMS.txt`. Os pacotes são montados a partir de `dist/` excluindo os dados de usuário.
+O lado do GitHub fica em `.github/workflows/release.yml`: em cada push na `main` (exceto só documentação), `.github/scripts/next-version.ps1` calcula a versão (a base do `Directory.Build.props` se for maior que todas as tags, senão a maior tag com o último número +1; commit já com tag é pulado), roda os testes, chama `publish-portable.ps1 -Package -NoSign -Version X.Y.Z`, que grava o número no assembly (assina se os segredos `CODESIGN_PFX_BASE64` e `CODESIGN_PASSWORD` existirem) e cria a release `vX.Y.Z` com os dois `.zip` e o `SHA256SUMS.txt`. Os pacotes são montados a partir de `dist/` excluindo os dados de usuário.
 
 ## Agendador
 

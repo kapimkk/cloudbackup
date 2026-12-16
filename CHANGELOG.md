@@ -1,6 +1,12 @@
 # Mudanças
 
-Cada versão nova começa com `## [X.Y.Z]`. O texto da seção vira a nota da release no GitHub.
+Cada push na `main` gera uma versão (número automático). Para escrever a nota de uma versão, crie a seção `## [X.Y.Z]` com o número que ela vai receber; sem seção, a nota lista os commits desde a versão anterior.
+
+## [1.4.1]
+
+- Release automática a cada push na `main`, com o número da versão subindo sozinho e gravado no executável.
+- A tela Atualizar sistema não mostra mais endereço nem link do repositório; fica só a atualização.
+- Correção do teste do agendador quando os testes rodam como administrador.
 
 ## [1.4.0] - 2026-12-16
 

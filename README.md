@@ -24,18 +24,20 @@ No programa, abra **Sistema > Atualizar sistema**. Ao abrir, o CloudBackup consu
 
 ## Gerar uma nova versão (release automática)
 
-A versão do produto fica em um lugar só: `<Version>` no `Directory.Build.props`.
+Todo push na `main` que mexe em código gera uma release nova, sem precisar mudar nada à mão:
 
-1. Suba o número (ex.: `1.4.0` → `1.5.0`) e descreva as mudanças no topo do `CHANGELOG.md` em `## [1.5.0]`.
-2. Faça commit e push na `main`.
-3. O workflow `.github/workflows/release.yml` percebe que a tag `v1.5.0` ainda não existe, roda os testes, publica Windows e Linux com `publish-portable.ps1 -Package`, cria a tag e a release com os dois `.zip` e o `SHA256SUMS.txt`. As notas vêm da seção do `CHANGELOG.md`.
+1. O workflow `.github/workflows/release.yml` calcula o número com `.github/scripts/next-version.ps1`: pega a maior tag e soma 1 no último número (`v1.4.0` → `v1.4.1` → `v1.4.2`...).
+2. Roda os testes e publica Windows e Linux com `publish-portable.ps1 -Package -Version X.Y.Z`. Esse número fica gravado no executável, então o **Atualizar sistema** reconhece a versão nova.
+3. Cria a tag e a release com os dois `.zip` e o `SHA256SUMS.txt`. As notas vêm da seção `## [X.Y.Z]` do `CHANGELOG.md`, se existir; senão, da lista de commits desde a versão anterior.
 4. Os programas instalados passam a oferecer a atualização.
 
-Pushes que não mudam a versão não geram release. Também dá para rodar à mão em **Actions > Release > Run workflow**. Pull requests e outros branches rodam só os testes (`.github/workflows/ci.yml`).
+Para pular para uma versão maior (ex.: `1.5.0` ou `2.0.0`), troque `<Version>` no `Directory.Build.props`: quando ela é maior que todas as tags, é usada no lugar do número automático, e as próximas continuam a partir dela (`1.5.1`, `1.5.2`...).
+
+Não geram release: pushes que só mudam documentação (`*.md`, `docs/`) e o mesmo commit rodado de novo (ele já tem tag). Também dá para rodar à mão em **Actions > Release > Run workflow**. Pull requests e outros branches rodam só os testes (`.github/workflows/ci.yml`).
 
 Assinatura no CI (opcional): crie os segredos do repositório `CODESIGN_PFX_BASE64` (o `.pfx` em Base64) e `CODESIGN_PASSWORD`. Sem eles o executável da release sai sem assinatura. O certificado nunca fica no repositório.
 
-Para gerar os pacotes localmente: `.\publish-portable.ps1 -Package` (resultado em `release/`, ignorado pelo git).
+Para gerar os pacotes localmente: `.\publish-portable.ps1 -Package` (resultado em `release/`, ignorado pelo git; `-Version 1.4.3` força o número).
 
 ## Requisitos
 
@@ -265,6 +267,7 @@ Os scripts na raiz geram as duas pastas autocontidas. No Windows o script també
 .\publish-portable.ps1            # pastas em dist/
 .\publish-portable.ps1 -Package   # também os .zip da release em release/
 .\publish-portable.ps1 -NoSign    # sem assinar (usado no CI sem certificado)
+.\publish-portable.ps1 -Version 1.4.3   # grava essa versão no executável e nos pacotes
 ```
 
 ```bash
