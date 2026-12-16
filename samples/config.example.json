@@ -3,7 +3,17 @@
   "googleDrive": {
     "authType": "ServiceAccount",
     "credentialsFilePath": "",
-    "targetFolderId": ""
+    "targetFolderId": "",
+    // Configuração de envio (obrigatória): pasta criada dentro de targetFolderId.
+    // folderId é preenchido pelo programa depois de conferir ou criar a pasta.
+    "upload": {
+      "folderName": "",
+      "folderId": "",
+      "subfolderPerComputer": false,
+      "subfolderPerType": false,
+      "subfolderPerJob": false,
+      "subfolderPerMonth": false
+    }
   },
   "schedule": {
     "enabled": false,

@@ -125,7 +125,16 @@ public static class ConfigurationMapper
         {
             AuthType = settings.AuthType,
             CredentialsFilePath = settings.CredentialsFilePath,
-            TargetFolderId = settings.TargetFolderId
+            TargetFolderId = settings.TargetFolderId,
+            Upload = new UploadSettingsDto
+            {
+                FolderName = settings.Upload?.FolderName ?? string.Empty,
+                FolderId = settings.Upload?.FolderId ?? string.Empty,
+                SubfolderPerComputer = settings.Upload?.SubfolderPerComputer ?? false,
+                SubfolderPerType = settings.Upload?.SubfolderPerType ?? false,
+                SubfolderPerJob = settings.Upload?.SubfolderPerJob ?? false,
+                SubfolderPerMonth = settings.Upload?.SubfolderPerMonth ?? false
+            }
         };
     }
 
@@ -213,7 +222,16 @@ public static class ConfigurationMapper
         {
             AuthType = dto.AuthType,
             CredentialsFilePath = dto.CredentialsFilePath?.Trim() ?? string.Empty,
-            TargetFolderId = dto.TargetFolderId?.Trim() ?? string.Empty
+            TargetFolderId = dto.TargetFolderId?.Trim() ?? string.Empty,
+            Upload = new UploadSettings
+            {
+                FolderName = dto.Upload?.FolderName?.Trim() ?? string.Empty,
+                FolderId = dto.Upload?.FolderId?.Trim() ?? string.Empty,
+                SubfolderPerComputer = dto.Upload?.SubfolderPerComputer ?? false,
+                SubfolderPerType = dto.Upload?.SubfolderPerType ?? false,
+                SubfolderPerJob = dto.Upload?.SubfolderPerJob ?? false,
+                SubfolderPerMonth = dto.Upload?.SubfolderPerMonth ?? false
+            }
         };
     }
 

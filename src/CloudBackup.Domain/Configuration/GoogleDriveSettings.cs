@@ -19,4 +19,7 @@ public sealed class GoogleDriveSettings
 
     /// <summary>Identificador da pasta de destino no Google Drive.</summary>
     public string TargetFolderId { get; set; } = string.Empty;
+
+    /// <summary>Configuração de envio: pasta criada dentro do destino e subpastas.</summary>
+    public UploadSettings Upload { get; set; } = new();
 }

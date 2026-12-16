@@ -2,7 +2,7 @@
 
 A conta é configurada dentro do programa, sem editar arquivos. Abra `CloudBackup.exe` e, no menu lateral, em **Configurar backup**, clique em **1. Google Drive**. O módulo **Ajuda** tem o mesmo passo a passo resumido (tópico *Conectar o Google Drive*).
 
-A tela tem quatro blocos: **1. Como entrar no Google**, **2. Credencial**, **3. Pasta do Drive onde os backups vão ficar** e **4. Conectar e conferir**. No topo, **Situação da conta** diz o que ainda falta.
+A tela tem cinco blocos: **1. Como entrar no Google**, **2. Credencial**, **3. Pasta do Drive onde os backups vão ficar**, **4. Configuração de envio** e **5. Conectar e conferir**. No topo, **Situação da conta** diz o que ainda falta.
 
 Há dois modos, no bloco 1:
 
@@ -15,14 +15,16 @@ No bloco 2 dá para **Escolher arquivo...** ou marcar **Não tenho o arquivo: vo
 
 Um link `https://drive.google.com/drive/u/0/folders/...` ou `https://drive.google.com/drive/folders/...` no bloco 3 vira só o ID da pasta.
 
-**Autorizar no navegador**, **Testar conexão** e **Só salvar** gravam o formulário em `config.json` antes de falar com o Google.
+**4. Configuração de envio** é obrigatória: digite o nome da pasta dos backups (ex.: *Backups Empresa*). O CloudBackup cria essa pasta dentro da pasta do bloco 3 e guarda tudo o que enviar dentro dela. Se já existir uma pasta com o mesmo nome, ele pergunta se deve usá-la ou se você quer outro nome. Marque as subpastas que quiser (por computador, por tipo, por backup, por mês); o quadro *Onde um backup vai ficar* mostra o caminho.
+
+**Autorizar no navegador**, **Testar conexão** e **Só salvar** gravam o formulário em `config.json` antes de falar com o Google. Na primeira autorização OAuth, a pasta de envio é conferida logo depois que o navegador confirma o acesso.
 
 ## OAuth
 
 1. No Google Cloud, no projeto do backup, abra **APIs e serviços** e ative a **Google Drive API**.
 2. Em **Credenciais**, crie um **ID do cliente OAuth** do tipo aplicativo para computador e baixe o JSON (ou copie Client ID e Client secret). Se o console pedir a tela de consentimento, configure-a antes.
 3. No CloudBackup, em **1. Google Drive**, escolha **Minha conta Google**.
-4. Em **2. Credencial**, escolha o JSON ou cole Client ID e Client secret. Em **3.**, cole o link ou o ID da pasta.
+4. Em **2. Credencial**, escolha o JSON ou cole Client ID e Client secret. Em **3.**, cole o link ou o ID da pasta. Em **4.**, digite o nome da pasta dos backups.
 5. Clique em **Autorizar no navegador** e depois em **Testar conexão**.
 
 O token fica em `tokens/`. O `--run` só funciona depois dessa autorização. Sem token, a mensagem é `OAuth token not found. Open the application in GUI mode once to authorize your Google account.`

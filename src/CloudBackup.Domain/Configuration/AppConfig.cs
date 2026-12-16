@@ -106,6 +106,9 @@ public sealed class AppConfig
         GoogleDrive ??= new GoogleDriveSettings();
         GoogleDrive.CredentialsFilePath ??= string.Empty;
         GoogleDrive.TargetFolderId ??= string.Empty;
+        GoogleDrive.Upload ??= new UploadSettings();
+        GoogleDrive.Upload.FolderName = GoogleDrive.Upload.FolderName?.Trim() ?? string.Empty;
+        GoogleDrive.Upload.FolderId = GoogleDrive.Upload.FolderId?.Trim() ?? string.Empty;
 
         Schedule ??= new ScheduleSettings();
         Schedule.Normalize();

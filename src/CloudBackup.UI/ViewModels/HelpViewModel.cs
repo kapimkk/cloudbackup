@@ -129,8 +129,18 @@ public partial class HelpViewModel : ObservableObject
             "No CloudBackup, em 1. Google Drive, escolha Minha conta Google em Como entrar no Google.",
             "Clique em Escolher arquivo... e selecione o JSON baixado. Sem o arquivo, marque Não tenho o arquivo e cole o Client ID e o Client secret.",
             "Abra no navegador a pasta do Drive que vai guardar os backups, copie o endereço e cole no campo da pasta.",
+            "Em 4. Configuração de envio, digite o nome da pasta dos backups (obrigatório). Marque as subpastas que quiser.",
             "Clique em Autorizar no navegador, entre com sua conta e permita o acesso.",
             "Clique em Testar conexão. A mensagem verde confirma que está tudo certo."),
+
+        new("Organizar os envios em pastas",
+            "Tudo o que o CloudBackup envia fica dentro de uma pasta sua, com subpastas opcionais.",
+            "IconCloudUpload", AppSection.GoogleDrive, "Abrir Configuração de envio",
+            "Abra 1. Google Drive e vá até 4. Configuração de envio.",
+            "Digite o nome da pasta dos backups, por exemplo Backups Empresa. Sem esse nome nenhum backup é enviado.",
+            "Marque as subpastas que ajudam a organizar: por computador, por tipo (Arquivos e Bancos de dados), por backup e por mês. O quadro Onde um backup vai ficar mostra o caminho.",
+            "Clique em Só salvar ou Testar conexão. Se já existir uma pasta com esse nome no Drive, o programa pergunta se deve usá-la ou se você prefere outro nome.",
+            "Na aba Restaurar, cada backup mostra em qual subpasta está."),
 
         new("Copiar pastas e arquivos",
             "Para documentos, fotos, planilhas ou qualquer pasta do computador.",

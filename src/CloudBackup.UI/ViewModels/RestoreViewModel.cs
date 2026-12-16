@@ -23,7 +23,8 @@ public sealed class RemoteBackupRow
     /// <summary>Data e tamanho.</summary>
     public string Detail =>
         (File.CreatedTime?.ToLocalTime().ToString("dd/MM/yyyy HH:mm", CultureInfo.GetCultureInfo("pt-BR")) ?? "data desconhecida")
-        + " · " + (File.Size is long size ? LogCleanupService.FormatBytes(size) : "tamanho desconhecido");
+        + " · " + (File.Size is long size ? LogCleanupService.FormatBytes(size) : "tamanho desconhecido")
+        + " · " + (string.IsNullOrEmpty(File.Folder) ? "raiz da pasta do Drive" : File.Folder);
 }
 
 /// <summary>
@@ -207,7 +208,7 @@ public partial class RestoreViewModel : ObservableObject
     private void ApplyFilter()
     {
         Files.Clear();
-        foreach (var row in _all.Where(row => string.IsNullOrWhiteSpace(Filter) || row.Name.Contains(Filter.Trim(), StringComparison.OrdinalIgnoreCase)))
+        foreach (var row in _all.Where(row => string.IsNullOrWhiteSpace(Filter) || (row.Name.Contains(Filter.Trim(), StringComparison.OrdinalIgnoreCase) || row.File.Folder.Contains(Filter.Trim(), StringComparison.OrdinalIgnoreCase))))
             Files.Add(row);
     }
 

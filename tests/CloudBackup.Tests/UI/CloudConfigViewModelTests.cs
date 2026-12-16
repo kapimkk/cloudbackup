@@ -37,6 +37,7 @@ public sealed class CloudConfigViewModelTests : IDisposable
         viewModel.CredentialsFilePath = "client_secret.json";
         viewModel.CopyCredentialIntoPortableFolder = true;
         viewModel.TargetFolderId = "https://drive.google.com/drive/u/0/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz012345";
+        viewModel.UploadFolderName = "Backups Empresa";
 
         await viewModel.TestConnectionCommand.ExecuteAsync(null);
 
@@ -62,6 +63,7 @@ public sealed class CloudConfigViewModelTests : IDisposable
             activity);
         await viewModel.LoadAsync();
         viewModel.CredentialsFilePath = "credentials/nao-existe.json";
+        viewModel.UploadFolderName = "Backups Empresa";
 
         await viewModel.AuthorizeCommand.ExecuteAsync(null);
 
@@ -88,6 +90,7 @@ public sealed class CloudConfigViewModelTests : IDisposable
         viewModel.ClientEmail = "backup@projeto.iam.gserviceaccount.com";
         viewModel.PrivateKey = "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----\n";
         viewModel.TargetFolderId = "pasta123";
+        viewModel.UploadFolderName = "Backups Empresa";
 
         await viewModel.SaveCommand.ExecuteAsync(null);
 
@@ -126,6 +129,7 @@ public sealed class CloudConfigViewModelTests : IDisposable
         store.Config.GoogleDrive.AuthType = AuthType.OAuthDesktop;
         store.Config.GoogleDrive.CredentialsFilePath = "credentials/client_secret.json";
         store.Config.GoogleDrive.TargetFolderId = "pasta123";
+        store.Config.GoogleDrive.Upload.FolderName = "Backups Empresa";
         var viewModel = new CloudConfigViewModel(
             new ConfigSectionStore(store, store),
             new IdleDesktop(),
@@ -153,6 +157,8 @@ public sealed class CloudConfigViewModelTests : IDisposable
     {
         public AppConfigDto Config { get; } = new();
 
+        public int Saves { get; private set; }
+
         public Task<LoadConfigurationResult> ExecuteAsync(CancellationToken cancellationToken = default)
             => Task.FromResult(LoadConfigurationResult.Ok(Config, "config.json"));
 
@@ -161,6 +167,16 @@ public sealed class CloudConfigViewModelTests : IDisposable
             Config.GoogleDrive.AuthType = config.GoogleDrive.AuthType;
             Config.GoogleDrive.CredentialsFilePath = config.GoogleDrive.CredentialsFilePath;
             Config.GoogleDrive.TargetFolderId = config.GoogleDrive.TargetFolderId;
+            Config.GoogleDrive.Upload = new UploadSettingsDto
+            {
+                FolderName = config.GoogleDrive.Upload.FolderName,
+                FolderId = config.GoogleDrive.Upload.FolderId,
+                SubfolderPerComputer = config.GoogleDrive.Upload.SubfolderPerComputer,
+                SubfolderPerType = config.GoogleDrive.Upload.SubfolderPerType,
+                SubfolderPerJob = config.GoogleDrive.Upload.SubfolderPerJob,
+                SubfolderPerMonth = config.GoogleDrive.Upload.SubfolderPerMonth
+            };
+            Saves++;
             return Task.FromResult(SaveConfigurationResult.Ok());
         }
     }
@@ -213,6 +229,132 @@ public sealed class CloudConfigViewModelTests : IDisposable
         {
         }
 
-        public Task<int> ChooseAsync(string title, string message, IReadOnlyList<string> buttons) => Task.FromResult(0);
+        public int Choice { get; init; }
+
+        public List<string> Questions { get; } = [];
+
+        public Task<int> ChooseAsync(string title, string message, IReadOnlyList<string> buttons)
+        {
+            Questions.Add(message);
+            return Task.FromResult(Choice);
+        }
+    }
+
+    private sealed class FakeFolders(UploadFolderCheck check) : IDriveUploadFolderService
+    {
+        public List<string> Checked { get; } = [];
+
+        public List<string> Created { get; } = [];
+
+        public Task<UploadFolderCheck> CheckUploadFolderAsync(string folderName, CancellationToken cancellationToken = default)
+        {
+            Checked.Add(folderName);
+            return Task.FromResult(check);
+        }
+
+        public Task<string> CreateUploadFolderAsync(string folderName, CancellationToken cancellationToken = default)
+        {
+            Created.Add(folderName);
+            return Task.FromResult("nova-" + folderName);
+        }
+    }
+
+    private async Task<(CloudConfigViewModel ViewModel, MemoryConfiguration Store, UiActivity Activity)> ServiceAccountFormAsync(
+        IdleDesktop desktop, IDriveUploadFolderService folders, string folderName)
+    {
+        var store = new MemoryConfiguration();
+        var activity = new UiActivity();
+        var viewModel = new CloudConfigViewModel(
+            new ConfigSectionStore(store, store), desktop, new PortablePaths(_root), new RecordingCloud(store), activity, folders);
+        await viewModel.LoadAsync();
+        viewModel.SelectedAuthType = FieldOptions.AuthTypes.Single(option => option.Value == AuthType.ServiceAccount);
+        viewModel.UseManualKey = true;
+        viewModel.ClientEmail = "backup@projeto.iam.gserviceaccount.com";
+        viewModel.PrivateKey = "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----\n";
+        viewModel.TargetFolderId = "pasta123";
+        viewModel.UploadFolderName = folderName;
+        return (viewModel, store, activity);
+    }
+
+    [Fact]
+    public async Task Upload_folder_name_is_required()
+    {
+        var folders = new FakeFolders(new UploadFolderCheck(false, null, null, 0, false));
+        var (viewModel, store, activity) = await ServiceAccountFormAsync(new IdleDesktop(), folders, "   ");
+
+        await viewModel.SaveCommand.ExecuteAsync(null);
+
+        Assert.True(activity.IsError);
+        Assert.Contains("Configuração de envio", activity.Message, StringComparison.Ordinal);
+        Assert.Equal(0, store.Saves);
+        Assert.False(viewModel.IsReady);
+    }
+
+    [Fact]
+    public async Task New_upload_folder_is_created_and_linked()
+    {
+        var folders = new FakeFolders(new UploadFolderCheck(false, null, null, 0, false));
+        var desktop = new IdleDesktop();
+        var (viewModel, store, activity) = await ServiceAccountFormAsync(desktop, folders, "Backups Empresa");
+        viewModel.SubfolderPerType = true;
+
+        await viewModel.SaveCommand.ExecuteAsync(null);
+
+        Assert.False(activity.IsError, activity.Message);
+        Assert.Empty(desktop.Questions);
+        Assert.Equal(["Backups Empresa"], folders.Created);
+        Assert.Equal("nova-Backups Empresa", store.Config.GoogleDrive.Upload.FolderId);
+        Assert.True(store.Config.GoogleDrive.Upload.SubfolderPerType);
+        Assert.True(viewModel.UploadFolderLinked);
+        Assert.False(viewModel.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public async Task Same_name_asks_and_uses_the_existing_folder_when_confirmed()
+    {
+        var folders = new FakeFolders(new UploadFolderCheck(true, "existente", DateTimeOffset.Now.AddDays(-3), 1, false));
+        var desktop = new IdleDesktop { Choice = 0 };
+        var (viewModel, store, activity) = await ServiceAccountFormAsync(desktop, folders, "Backups");
+
+        await viewModel.SaveCommand.ExecuteAsync(null);
+
+        Assert.False(activity.IsError, activity.Message);
+        var question = Assert.Single(desktop.Questions);
+        Assert.Contains("\"Backups\"", question, StringComparison.Ordinal);
+        Assert.Empty(folders.Created);
+        Assert.Equal("existente", store.Config.GoogleDrive.Upload.FolderId);
+    }
+
+    [Fact]
+    public async Task Same_name_refused_keeps_the_previous_configuration()
+    {
+        var folders = new FakeFolders(new UploadFolderCheck(true, "existente", null, 2, true));
+        var desktop = new IdleDesktop { Choice = 1 };
+        var (viewModel, store, activity) = await ServiceAccountFormAsync(desktop, folders, "Backups");
+
+        await viewModel.SaveCommand.ExecuteAsync(null);
+
+        Assert.True(activity.IsError);
+        Assert.Contains("outro nome", activity.Message, StringComparison.Ordinal);
+        Assert.Empty(folders.Created);
+        Assert.Equal(string.Empty, store.Config.GoogleDrive.Upload.FolderName);
+        Assert.Equal(string.Empty, store.Config.GoogleDrive.Upload.FolderId);
+        Assert.True(viewModel.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public async Task Renaming_the_upload_folder_checks_the_drive_again()
+    {
+        var folders = new FakeFolders(new UploadFolderCheck(false, null, null, 0, false));
+        var (viewModel, store, _) = await ServiceAccountFormAsync(new IdleDesktop(), folders, "Primeira");
+        await viewModel.SaveCommand.ExecuteAsync(null);
+        viewModel.SubfolderPerMonth = true;
+        await viewModel.SaveCommand.ExecuteAsync(null);
+
+        viewModel.UploadFolderName = "Segunda";
+        await viewModel.SaveCommand.ExecuteAsync(null);
+
+        Assert.Equal(["Primeira", "Segunda"], folders.Checked);
+        Assert.Equal("nova-Segunda", store.Config.GoogleDrive.Upload.FolderId);
     }
 }

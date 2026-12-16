@@ -91,6 +91,16 @@ As duas formas de conta (OAuth e conta de serviço) ficam em **1. Google Drive**
 
 A seção de agendamento mostra `ScheduleStatusInfo`. **Configurar no agendador do sistema** grava a preferência e chama `RegisterOrUpdateScheduleAsync`. Se `PathMismatchWarning` estiver ligado, **Atualizar caminho no agendador** faz o mesmo com o executável atual. **Remover agendamento automático** chama `UnregisterScheduleAsync`. A consulta de estado não marca a janela como ocupada.
 
+## Configuração de envio
+
+`GoogleDriveSettings.Upload` (`UploadSettings`) guarda o nome da pasta de envio, o ID dela depois de conferida e as quatro opções de subpasta. `UploadFolderLayout` valida o nome (obrigatório, até 100 caracteres, sem `/ \ : * ? " < > |`) e monta as subpastas na ordem computador / tipo / backup / mês.
+
+`GoogleDriveStorageService` recusa o envio sem nome válido (`UploadFolderLayout.MissingMessage`). No envio, resolve a pasta: o `FolderId` gravado se ainda existir e não estiver na lixeira; senão a pasta mais antiga com o nome dentro do destino; senão cria (pastas criadas levam `appProperties.CloudBackupFolder`). As subpastas são procuradas pelo nome exato e criadas quando faltam. Cada arquivo leva `CloudBackupJobId`, `CloudBackupJobName` e `CloudBackupMachine`.
+
+A retenção e o `HasJobBackupAsync` procuram pelo id da tarefa em qualquer pasta (`DriveFileQuery.ByJobIdAnywhere`) e descartam arquivos de outro computador (`FromOtherComputer`). Arquivos antigos, sem id, só são achados pelo prefixo do nome na raiz do destino. A restauração lista a raiz do destino e a árvore da pasta de envio (até 8 níveis), com o caminho de cada arquivo.
+
+Na tela, `CloudConfigViewModel` grava o formulário e, quando dá para falar com o Drive sem abrir o navegador (conta de serviço ou OAuth já autorizado), chama `IDriveUploadFolderService.CheckUploadFolderAsync`. Pasta com o mesmo nome abre a confirmação **Usar a pasta existente** / **Escolher outro nome**; recusar devolve a configuração de envio anterior ao `config.json`. Sem pasta, `CreateUploadFolderAsync` cria e o ID é gravado. Trocar o nome ou a pasta de destino zera o ID e repete a conferência. Sem conexão, o nome fica salvo e a conferência acontece no **Testar conexão** ou no primeiro envio.
+
 ## Atualização
 
 `CloudBackup.Infrastructure.Updates.UpdateService` cuida da atualização pelo GitHub Releases do repositório `kapimkk/cloudbackup`.

@@ -19,12 +19,14 @@ public sealed class GoogleDriveStorageService(
     IConfigService configService,
     IGoogleDriveAuthProvider authProvider,
     IRuntimeContext runtime,
-    ILoggerService logger) : ICloudStorageService, IDriveRestoreService
+    ILoggerService logger) : ICloudStorageService, IDriveRestoreService, IDriveUploadFolderService
 {
+    /// <summary>Nome do computador gravado nos arquivos e usado na subpasta por computador.</summary>
+    public static string ComputerName => Environment.MachineName;
     /// <summary>Bloco de 10 MiB, múltiplo do mínimo exigido pelo upload resumível.</summary>
     public const int UploadChunkSize = 10 * 1024 * 1024;
 
-    private const string FolderMimeType = "application/vnd.google-apps.folder";
+    private const string FolderMimeType = DriveFileQuery.FolderMimeType;
 
     /// <inheritdoc />
     public async Task UploadAsync(
@@ -38,7 +40,8 @@ public sealed class GoogleDriveStorageService(
             throw new BackupExecutionException("O artefato local para envio não foi encontrado.");
 
         var settings = await LoadSettingsAsync(cancellationToken).ConfigureAwait(false);
-        var folderId = RequireFolderId(settings);
+        RequireFolderId(settings);
+        RequireUploadSettings(settings);
         var length = new FileInfo(localFilePath).Length;
         var localMd5 = await ComputeMd5Async(localFilePath, cancellationToken).ConfigureAwait(false);
         await using var stream = new FileStream(
@@ -51,6 +54,7 @@ public sealed class GoogleDriveStorageService(
 
         await UsingServiceAsync(settings, async service =>
         {
+            var folderId = await ResolveDestinationAsync(service, settings, job, cancellationToken).ConfigureAwait(false);
             await UploadWithRetryAsync(service, stream, length, localMd5, localFilePath, folderId, job, progress, cancellationToken)
                 .ConfigureAwait(false);
             return true;
@@ -235,7 +239,8 @@ public sealed class GoogleDriveStorageService(
                 AppProperties = new Dictionary<string, string>
                 {
                     [DriveFileQuery.JobIdProperty] = TrimProperty(job.Id),
-                    [DriveFileQuery.JobNameProperty] = TrimProperty(job.Name)
+                    [DriveFileQuery.JobNameProperty] = TrimProperty(job.Name),
+                    [DriveFileQuery.MachineProperty] = TrimProperty(ComputerName)
                 }
             };
 
@@ -351,10 +356,10 @@ public sealed class GoogleDriveStorageService(
             return false;
 
         var settings = await LoadSettingsAsync(cancellationToken).ConfigureAwait(false);
-        var folderId = RequireFolderId(settings);
+        RequireFolderId(settings);
         return await UsingServiceAsync(settings, async service =>
         {
-            var files = await ListAsync(service, DriveFileQuery.ByJobId(folderId, jobId.Trim()), cancellationToken).ConfigureAwait(false);
+            var files = await ListAsync(service, DriveFileQuery.ByJobIdAnywhere(jobId.Trim()), cancellationToken).ConfigureAwait(false);
             return files.Count > 0;
         }, cancellationToken).ConfigureAwait(false);
     }
@@ -366,11 +371,23 @@ public sealed class GoogleDriveStorageService(
         var folderId = RequireFolderId(settings);
         return await UsingServiceAsync(settings, async service =>
         {
+            // Arquivos antigos, enviados antes da configuração de envio, ficam soltos na raiz do destino.
             var query = $"'{DriveFileQuery.Escape(folderId)}' in parents and trashed = false and mimeType != '{FolderMimeType}'";
-            var files = await ListAsync(service, query, cancellationToken, "nextPageToken, files(id,name,size,createdTime,md5Checksum)")
-                .ConfigureAwait(false);
-            return (IReadOnlyList<RemoteBackupFile>)files
+            var files = (await ListAsync(service, query, cancellationToken, "nextPageToken, files(id,name,size,createdTime,md5Checksum)")
+                    .ConfigureAwait(false))
                 .Select(file => new RemoteBackupFile(file.Id, file.Name, file.Size, file.CreatedTimeDateTimeOffset, file.Md5Checksum))
+                .ToList();
+
+            if (settings.Upload?.IsConfigured == true)
+            {
+                var root = await ResolveUploadRootAsync(service, settings, create: false, cancellationToken).ConfigureAwait(false);
+                if (root is not null)
+                    files.AddRange(await ListTreeAsync(service, root, settings.Upload.FolderName.Trim(), cancellationToken).ConfigureAwait(false));
+            }
+
+            return (IReadOnlyList<RemoteBackupFile>)files
+                .GroupBy(file => file.Id, StringComparer.Ordinal)
+                .Select(group => group.First())
                 .OrderByDescending(file => file.CreatedTime ?? DateTimeOffset.MinValue)
                 .ToList();
         }, cancellationToken).ConfigureAwait(false);
@@ -448,10 +465,12 @@ public sealed class GoogleDriveStorageService(
         var files = new List<DriveFile>();
         if (!string.IsNullOrWhiteSpace(job.Id))
         {
-            files.AddRange(await ListAsync(service, DriveFileQuery.ByJobId(folderId, job.Id.Trim()), cancellationToken)
+            // Os envios novos ficam na pasta de envio e nas subpastas; o id da tarefa acha todos.
+            files.AddRange(await ListAsync(service, DriveFileQuery.ByJobIdAnywhere(job.Id.Trim()), cancellationToken)
                 .ConfigureAwait(false));
         }
 
+        // Arquivos antigos, sem o id gravado, só são procurados pelo nome na raiz do destino.
         if (!string.IsNullOrWhiteSpace(job.Name))
         {
             files.AddRange(await ListAsync(service, DriveFileQuery.ByNamePrefix(folderId, DriveFileQuery.NamePrefix(job.Name)), cancellationToken)
@@ -461,6 +480,7 @@ public sealed class GoogleDriveStorageService(
         // Só arquivos que pertencem de fato a esta tarefa podem ser apagados pela retenção.
         return files
             .Where(file => DriveFileQuery.BelongsToJob(file.Name, file.AppProperties, job.Id, job.Name))
+            .Where(file => !DriveFileQuery.FromOtherComputer(file.AppProperties, ComputerName))
             .ToList();
     }
 
@@ -541,6 +561,156 @@ public sealed class GoogleDriveStorageService(
             throw new BackupExecutionException("Informe o ID da pasta de destino no Google Drive antes do envio.");
 
         return settings.TargetFolderId.Trim();
+    }
+
+    private static void RequireUploadSettings(GoogleDriveSettings settings)
+    {
+        if (settings.Upload is null || !settings.Upload.IsConfigured)
+            throw new BackupExecutionException(UploadFolderLayout.MissingMessage);
+    }
+
+    /// <inheritdoc />
+    public async Task<UploadFolderCheck> CheckUploadFolderAsync(string folderName, CancellationToken cancellationToken = default)
+    {
+        var problem = UploadFolderLayout.ValidateFolderName(folderName);
+        if (problem is not null)
+            throw new BackupExecutionException(problem);
+
+        var settings = await LoadSettingsAsync(cancellationToken).ConfigureAwait(false);
+        var target = RequireFolderId(settings);
+        return await UsingServiceAsync(settings, async service =>
+        {
+            var matches = await FindChildFoldersAsync(service, target, folderName.Trim(), cancellationToken).ConfigureAwait(false);
+            if (matches.Count == 0)
+                return new UploadFolderCheck(false, null, null, 0, false);
+
+            var oldest = matches[0];
+            var ours = oldest.AppProperties is not null && oldest.AppProperties.ContainsKey(DriveFileQuery.FolderMarkerProperty);
+            return new UploadFolderCheck(true, oldest.Id, oldest.CreatedTimeDateTimeOffset, matches.Count, ours);
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<string> CreateUploadFolderAsync(string folderName, CancellationToken cancellationToken = default)
+    {
+        var problem = UploadFolderLayout.ValidateFolderName(folderName);
+        if (problem is not null)
+            throw new BackupExecutionException(problem);
+
+        var settings = await LoadSettingsAsync(cancellationToken).ConfigureAwait(false);
+        var target = RequireFolderId(settings);
+        return await UsingServiceAsync(settings, service => CreateFolderAsync(service, target, folderName.Trim(), cancellationToken), cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>Pasta onde o arquivo do backup vai: pasta de envio e subpastas, criadas se faltarem.</summary>
+    private async Task<string> ResolveDestinationAsync(DriveService service, GoogleDriveSettings settings, BackupJob job, CancellationToken cancellationToken)
+    {
+        var current = await ResolveUploadRootAsync(service, settings, create: true, cancellationToken).ConfigureAwait(false)
+                      ?? throw new BackupExecutionException("Não foi possível criar a pasta de envio no Drive.");
+        foreach (var name in UploadFolderLayout.Subfolders(settings.Upload, job, DateTimeOffset.Now, ComputerName))
+        {
+            var existing = await FindChildFoldersAsync(service, current, name, cancellationToken).ConfigureAwait(false);
+            current = existing.Count > 0
+                ? existing[0].Id
+                : await CreateFolderAsync(service, current, name, cancellationToken).ConfigureAwait(false);
+        }
+
+        return current;
+    }
+
+    /// <summary>
+    /// Pasta de envio: a gravada (FolderId) se ainda existir; senão a pasta com o nome configurado
+    /// dentro do destino; senão uma nova (quando <paramref name="create"/>).
+    /// </summary>
+    private async Task<string?> ResolveUploadRootAsync(DriveService service, GoogleDriveSettings settings, bool create, CancellationToken cancellationToken)
+    {
+        var target = RequireFolderId(settings);
+        var upload = settings.Upload;
+        if (!string.IsNullOrWhiteSpace(upload.FolderId))
+        {
+            try
+            {
+                var get = service.Files.Get(upload.FolderId.Trim());
+                get.SupportsAllDrives = true;
+                get.Fields = "id,mimeType,trashed";
+                var folder = await GoogleApiRetry.ExecuteAsync(() => get.ExecuteAsync(cancellationToken), logger, cancellationToken)
+                    .ConfigureAwait(false);
+                if (string.Equals(folder.MimeType, FolderMimeType, StringComparison.Ordinal) && folder.Trashed != true)
+                    return folder.Id;
+            }
+            catch (GoogleApiException exception) when (exception.HttpStatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+            }
+
+            await logger.LogWarningAsync(
+                    $"A pasta de envio gravada não existe mais no Drive. Procurando '{upload.FolderName}' na pasta de destino.",
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        var found = await FindChildFoldersAsync(service, target, upload.FolderName.Trim(), cancellationToken).ConfigureAwait(false);
+        if (found.Count > 0)
+            return found[0].Id;
+
+        return create ? await CreateFolderAsync(service, target, upload.FolderName.Trim(), cancellationToken).ConfigureAwait(false) : null;
+    }
+
+    /// <summary>Pastas com esse nome dentro da mãe, da mais antiga para a mais nova.</summary>
+    private async Task<List<DriveFile>> FindChildFoldersAsync(DriveService service, string parentId, string name, CancellationToken cancellationToken)
+    {
+        var folders = await ListAsync(service, DriveFileQuery.ChildFolder(parentId, name), cancellationToken).ConfigureAwait(false);
+        return folders
+            .Where(folder => string.Equals(folder.Name, name, StringComparison.Ordinal))
+            .OrderBy(folder => folder.CreatedTimeDateTimeOffset ?? DateTimeOffset.MaxValue)
+            .ToList();
+    }
+
+    private async Task<string> CreateFolderAsync(DriveService service, string parentId, string name, CancellationToken cancellationToken)
+    {
+        var create = service.Files.Create(new DriveFile
+        {
+            Name = name,
+            MimeType = FolderMimeType,
+            Parents = [parentId],
+            AppProperties = new Dictionary<string, string> { [DriveFileQuery.FolderMarkerProperty] = "1" }
+        });
+        create.SupportsAllDrives = true;
+        create.Fields = "id,name";
+        var created = await GoogleApiRetry.ExecuteAsync(() => create.ExecuteAsync(cancellationToken), logger, cancellationToken)
+            .ConfigureAwait(false);
+        await logger.LogInformationAsync($"Pasta criada no Drive: {name}.", cancellationToken).ConfigureAwait(false);
+        return created.Id;
+    }
+
+    /// <summary>Arquivos da pasta e das subpastas, com o caminho relativo.</summary>
+    private async Task<List<RemoteBackupFile>> ListTreeAsync(DriveService service, string rootId, string rootName, CancellationToken cancellationToken)
+    {
+        var results = new List<RemoteBackupFile>();
+        var pending = new Queue<(string Id, string Path, int Depth)>();
+        pending.Enqueue((rootId, rootName, 0));
+        var visited = 0;
+        while (pending.Count > 0 && visited < 500)
+        {
+            var (id, path, depth) = pending.Dequeue();
+            visited++;
+            var items = await ListAsync(service, DriveFileQuery.Children(id), cancellationToken,
+                    "nextPageToken, files(id,name,size,createdTime,md5Checksum,mimeType)")
+                .ConfigureAwait(false);
+            foreach (var item in items)
+            {
+                if (string.Equals(item.MimeType, FolderMimeType, StringComparison.Ordinal))
+                {
+                    if (depth < 8)
+                        pending.Enqueue((item.Id, path + "/" + item.Name, depth + 1));
+                    continue;
+                }
+
+                results.Add(new RemoteBackupFile(item.Id, item.Name, item.Size, item.CreatedTimeDateTimeOffset, item.Md5Checksum, path));
+            }
+        }
+
+        return results;
     }
 
     private static string MimeType(string path)

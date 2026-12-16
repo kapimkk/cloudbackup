@@ -21,7 +21,9 @@ public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
     private readonly PortablePaths _paths;
     private readonly ICloudStorageService _cloud;
     private readonly UiActivity _activity;
+    private readonly IDriveUploadFolderService? _folders;
     private bool _applyingFolder;
+    private UploadSettings _confirmedUpload = new();
 
     /// <summary>Cria o módulo do Google Drive.</summary>
     public CloudConfigViewModel(
@@ -29,8 +31,10 @@ public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
         IDesktopInteraction desktop,
         PortablePaths paths,
         ICloudStorageService cloud,
-        UiActivity activity)
+        UiActivity activity,
+        IDriveUploadFolderService? folders = null)
     {
+        _folders = folders;
         _store = store;
         _desktop = desktop;
         _paths = paths;
@@ -115,7 +119,125 @@ public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
     /// <inheritdoc />
     public Task<bool> SaveChangesAsync() => PersistFormAsync();
 
-    private string Snapshot() => string.Join("\u001f", SelectedAuthType.Value, CredentialsFilePath, TargetFolderId, UseManualKey, ClientEmail, PrivateKey, ProjectId, PrivateKeyId, OAuthClientId, OAuthClientSecret);
+    private string Snapshot() => string.Join("\u001f", SelectedAuthType.Value, CredentialsFilePath, TargetFolderId, UseManualKey, ClientEmail, PrivateKey, ProjectId, PrivateKeyId, OAuthClientId, OAuthClientSecret,
+        UploadFolderName.Trim(), SubfolderPerComputer, SubfolderPerType, SubfolderPerJob, SubfolderPerMonth);
+
+    /// <summary>Nome da pasta que o CloudBackup cria dentro da pasta de destino. Obrigatório.</summary>
+    [ObservableProperty]
+    private string _uploadFolderName = string.Empty;
+
+    /// <summary>Subpasta com o nome deste computador.</summary>
+    [ObservableProperty]
+    private bool _subfolderPerComputer;
+
+    /// <summary>Subpastas Arquivos e Bancos de dados.</summary>
+    [ObservableProperty]
+    private bool _subfolderPerType;
+
+    /// <summary>Uma subpasta para cada backup.</summary>
+    [ObservableProperty]
+    private bool _subfolderPerJob;
+
+    /// <summary>Uma subpasta por mês.</summary>
+    [ObservableProperty]
+    private bool _subfolderPerMonth;
+
+    /// <summary>Situação da pasta de envio no Drive.</summary>
+    [ObservableProperty]
+    private string _uploadFolderStatus = string.Empty;
+
+    /// <summary>A pasta de envio já foi criada ou confirmada no Drive.</summary>
+    [ObservableProperty]
+    private bool _uploadFolderLinked;
+
+    /// <summary>Nome deste computador, usado na subpasta por computador.</summary>
+    public string ComputerName { get; } = GoogleDriveStorageService.ComputerName;
+
+    /// <summary>Texto do checkbox por computador.</summary>
+    public string ComputerOptionText => "Uma pasta com o nome deste computador (" + ComputerName + "). Útil quando vários computadores enviam para o mesmo Drive.";
+
+    /// <summary>Problema no nome digitado, ou vazio.</summary>
+    public string UploadFolderError => HasLoaded ? UploadFolderLayout.ValidateFolderName(UploadFolderName) ?? string.Empty : string.Empty;
+
+    /// <summary>Há problema no nome.</summary>
+    public bool HasUploadFolderError => UploadFolderError.Length > 0;
+
+    /// <summary>Exemplo de onde um arquivo vai ficar.</summary>
+    public string UploadPreview => "Pasta do Drive / " + UploadFolderLayout.Preview(CurrentUpload(), ComputerName, DateTimeOffset.Now);
+
+    private UploadSettings CurrentUpload() => new()
+    {
+        FolderName = UploadFolderName.Trim(),
+        FolderId = SameFolderName(UploadFolderName, _confirmedUpload.FolderName) ? _confirmedUpload.FolderId : string.Empty,
+        SubfolderPerComputer = SubfolderPerComputer,
+        SubfolderPerType = SubfolderPerType,
+        SubfolderPerJob = SubfolderPerJob,
+        SubfolderPerMonth = SubfolderPerMonth
+    };
+
+    private static bool SameFolderName(string? left, string? right) =>
+        string.Equals(left?.Trim() ?? string.Empty, right?.Trim() ?? string.Empty, StringComparison.Ordinal);
+
+    private static UploadSettings Copy(UploadSettings? source) => new()
+    {
+        FolderName = source?.FolderName ?? string.Empty,
+        FolderId = source?.FolderId ?? string.Empty,
+        SubfolderPerComputer = source?.SubfolderPerComputer ?? false,
+        SubfolderPerType = source?.SubfolderPerType ?? false,
+        SubfolderPerJob = source?.SubfolderPerJob ?? false,
+        SubfolderPerMonth = source?.SubfolderPerMonth ?? false
+    };
+
+    private static UploadSettings FromDto(CloudBackup.Application.Dtos.UploadSettingsDto? dto) => new()
+    {
+        FolderName = dto?.FolderName?.Trim() ?? string.Empty,
+        FolderId = dto?.FolderId?.Trim() ?? string.Empty,
+        SubfolderPerComputer = dto?.SubfolderPerComputer ?? false,
+        SubfolderPerType = dto?.SubfolderPerType ?? false,
+        SubfolderPerJob = dto?.SubfolderPerJob ?? false,
+        SubfolderPerMonth = dto?.SubfolderPerMonth ?? false
+    };
+
+    private static CloudBackup.Application.Dtos.UploadSettingsDto ToDto(UploadSettings settings) => new()
+    {
+        FolderName = settings.FolderName,
+        FolderId = settings.FolderId,
+        SubfolderPerComputer = settings.SubfolderPerComputer,
+        SubfolderPerType = settings.SubfolderPerType,
+        SubfolderPerJob = settings.SubfolderPerJob,
+        SubfolderPerMonth = settings.SubfolderPerMonth
+    };
+
+    partial void OnUploadFolderNameChanged(string value) => NotifyUpload();
+
+    partial void OnSubfolderPerComputerChanged(bool value) => NotifyUpload();
+
+    partial void OnSubfolderPerTypeChanged(bool value) => NotifyUpload();
+
+    partial void OnSubfolderPerJobChanged(bool value) => NotifyUpload();
+
+    partial void OnSubfolderPerMonthChanged(bool value) => NotifyUpload();
+
+    private void NotifyUpload()
+    {
+        OnPropertyChanged(nameof(UploadPreview));
+        OnPropertyChanged(nameof(UploadFolderError));
+        OnPropertyChanged(nameof(HasUploadFolderError));
+        RefreshUploadStatus();
+        NotifyStatus();
+    }
+
+    private void RefreshUploadStatus()
+    {
+        var name = UploadFolderName.Trim();
+        UploadFolderLinked = name.Length > 0 && SameFolderName(name, _confirmedUpload.FolderName) && _confirmedUpload.FolderId.Length > 0;
+        if (name.Length == 0)
+            UploadFolderStatus = "Obrigatório. Sem este nome nenhum backup é enviado.";
+        else if (UploadFolderLinked)
+            UploadFolderStatus = "Pasta \"" + name + "\" ligada no Drive.";
+        else
+            UploadFolderStatus = "Ao salvar, o CloudBackup confere se \"" + name + "\" já existe no Drive e cria a pasta.";
+    }
 
     /// <summary>Usa os campos da tela em vez de um arquivo JSON baixado.</summary>
     [ObservableProperty]
@@ -156,6 +278,8 @@ public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
                 return "Falta escolher a credencial.";
             if (string.IsNullOrWhiteSpace(TargetFolderId))
                 return "Falta informar a pasta do Drive.";
+            if (UploadFolderLayout.ValidateFolderName(UploadFolderName) is not null)
+                return "Falta a configuração de envio (nome da pasta).";
             if (IsOAuthSelected && !HasOAuthToken)
                 return "Falta autorizar no navegador.";
             if (HasConnectionResult)
@@ -168,6 +292,7 @@ public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
     public bool IsReady =>
         (!string.IsNullOrWhiteSpace(CredentialsFilePath) || UseManualKey)
         && !string.IsNullOrWhiteSpace(TargetFolderId)
+        && UploadFolderLayout.ValidateFolderName(UploadFolderName) is null
         && (!IsOAuthSelected || HasOAuthToken)
         && !(HasConnectionResult && !ConnectionSucceeded);
 
@@ -187,7 +312,14 @@ public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
         CredentialsFilePath = config.GoogleDrive.CredentialsFilePath;
         _applyingFolder = true;
         TargetFolderId = config.GoogleDrive.TargetFolderId;
+        _savedTargetFolderId = config.GoogleDrive.TargetFolderId;
         _applyingFolder = false;
+        _confirmedUpload = FromDto(config.GoogleDrive.Upload);
+        UploadFolderName = _confirmedUpload.FolderName;
+        SubfolderPerComputer = _confirmedUpload.SubfolderPerComputer;
+        SubfolderPerType = _confirmedUpload.SubfolderPerType;
+        SubfolderPerJob = _confirmedUpload.SubfolderPerJob;
+        SubfolderPerMonth = _confirmedUpload.SubfolderPerMonth;
         var account = ServiceAccountDocument.TryRead(_paths.ServiceAccountFilePath);
         if (account is not null)
         {
@@ -212,6 +344,7 @@ public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
         HasConnectionResult = false;
         RefreshTokenState();
         RefreshCommands();
+        NotifyUpload();
         _saved = Snapshot();
     }
 
@@ -302,6 +435,13 @@ public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
             return false;
         }
 
+        var folderProblem = UploadFolderLayout.ValidateFolderName(UploadFolderName);
+        if (folderProblem is not null)
+        {
+            _activity.Error("Configuração de envio: " + folderProblem);
+            return false;
+        }
+
         try
         {
             var prepared = NormalizeCredential(CredentialsFilePath);
@@ -324,6 +464,17 @@ public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
             config.GoogleDrive.CredentialsFilePath = CredentialsFilePath.Trim();
             config.GoogleDrive.TargetFolderId = GoogleDriveFolderReference.ExtractFolderId(TargetFolderId);
             TargetFolderId = config.GoogleDrive.TargetFolderId;
+            var previousUpload = Copy(_confirmedUpload);
+            if (!string.Equals(previousUpload.FolderName, string.Empty, StringComparison.Ordinal)
+                && !SameFolderName(config.GoogleDrive.TargetFolderId, _savedTargetFolderId))
+            {
+                // Outra pasta de destino: a pasta de envio precisa ser conferida de novo lá.
+                previousUpload.FolderId = string.Empty;
+            }
+
+            config.GoogleDrive.Upload = ToDto(CurrentUpload());
+            if (!SameFolderName(config.GoogleDrive.TargetFolderId, _savedTargetFolderId))
+                config.GoogleDrive.Upload.FolderId = string.Empty;
             var saved = await _store.SaveAsync(config);
             if (!saved.Success)
             {
@@ -331,7 +482,14 @@ public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
                 return false;
             }
 
+            _confirmedUpload = FromDto(config.GoogleDrive.Upload);
+            _savedTargetFolderId = config.GoogleDrive.TargetFolderId;
             HasLoaded = true;
+            RefreshTokenState();
+            if (CanQueryDrive && !await EnsureUploadFolderAsync(previousUpload))
+                return false;
+
+            RefreshUploadStatus();
             _saved = Snapshot();
             return true;
         }
@@ -340,6 +498,98 @@ public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
             _activity.Error(exception.Message);
             return false;
         }
+    }
+
+    private string _savedTargetFolderId = string.Empty;
+
+    /// <summary>Dá para falar com o Drive sem abrir o navegador.</summary>
+    private bool CanQueryDrive => _folders is not null && (IsServiceAccountSelected || HasOAuthToken);
+
+    /// <summary>
+    /// Confere a pasta de envio no Drive quando ela ainda não está ligada: se já existe uma pasta com o
+    /// mesmo nome, pede confirmação para usá-la; senão, cria. Falso quando o usuário prefere outro nome.
+    /// </summary>
+    private async Task<bool> EnsureUploadFolderAsync(UploadSettings previousUpload)
+    {
+        if (_folders is null || _confirmedUpload.FolderId.Length > 0 || !_confirmedUpload.IsConfigured)
+            return true;
+
+        var name = _confirmedUpload.FolderName;
+        try
+        {
+            var check = await _folders.CheckUploadFolderAsync(name);
+            string folderId;
+            string done;
+            if (check.Exists && check.FolderId is not null)
+            {
+                var when = check.CreatedTime?.ToLocalTime().ToString("dd/MM/yyyy 'às' HH:mm", System.Globalization.CultureInfo.GetCultureInfo("pt-BR")) ?? "data desconhecida";
+                var origin = check.CreatedByCloudBackup ? "criada pelo CloudBackup" : "criada fora do CloudBackup";
+                var many = check.SameNameCount > 1
+                    ? $" Há {check.SameNameCount} pastas com esse nome; será usada a mais antiga."
+                    : string.Empty;
+                var choice = await _desktop.ChooseAsync(
+                    "Já existe uma pasta com esse nome",
+                    $"Na pasta de destino do Drive já existe a pasta \"{name}\" ({origin}, em {when}).{many}\n\n"
+                    + "Se usar a mesma pasta, os novos backups ficam junto com o que já está nela. Para separar, escolha outro nome.",
+                    ["Usar a pasta existente", "Escolher outro nome"]);
+                if (choice != 0)
+                {
+                    await RestoreUploadAsync(previousUpload);
+                    UploadFolderStatus = "Escolha outro nome para a pasta de envio e salve de novo.";
+                    _activity.Error("A pasta \"" + name + "\" já existe no Drive. Escolha outro nome e salve de novo.");
+                    return false;
+                }
+
+                folderId = check.FolderId;
+                done = "Usando a pasta existente \"" + name + "\" no Drive.";
+            }
+            else
+            {
+                folderId = await _folders.CreateUploadFolderAsync(name);
+                done = "Pasta \"" + name + "\" criada no Drive.";
+            }
+
+            var (config, error) = await _store.LoadAsync();
+            if (config is null)
+            {
+                _activity.Error(error ?? "Não foi possível reler config.json.");
+                return false;
+            }
+
+            config.GoogleDrive.Upload.FolderId = folderId;
+            var saved = await _store.SaveAsync(config);
+            if (!saved.Success)
+            {
+                _activity.Error(string.IsNullOrWhiteSpace(saved.Message) ? "Não foi possível gravar config.json." : saved.Message);
+                return false;
+            }
+
+            _confirmedUpload = FromDto(config.GoogleDrive.Upload);
+            RefreshUploadStatus();
+            _activity.Info(done);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            // Sem conexão agora: fica salvo e a pasta é conferida no Testar conexão ou no primeiro envio.
+            UploadFolderStatus = "Salvo. A pasta será conferida no Drive quando a conexão funcionar (" + exception.Message + ")";
+            return true;
+        }
+    }
+
+    private async Task RestoreUploadAsync(UploadSettings previousUpload)
+    {
+        var (config, _) = await _store.LoadAsync();
+        if (config is null)
+            return;
+
+        config.GoogleDrive.Upload = ToDto(previousUpload);
+        await _store.SaveAsync(config);
+        _confirmedUpload = Copy(previousUpload);
     }
 
     private async Task RunSavedCloudAsync(string start, Func<Task<(bool Success, string Message)>> action)
@@ -357,6 +607,9 @@ public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
             ConnectionDetail = result.Message;
             HasConnectionResult = true;
             RefreshTokenState();
+            if (result.Success && CanQueryDrive && !await EnsureUploadFolderAsync(Copy(_confirmedUpload)))
+                return;
+
             if (result.Success)
                 _activity.Success(result.Message);
             else

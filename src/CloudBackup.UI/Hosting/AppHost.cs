@@ -84,6 +84,7 @@ internal static class AppHost
         services.AddSingleton<GoogleDriveStorageService>();
         services.AddSingleton<ICloudStorageService>(provider => provider.GetRequiredService<GoogleDriveStorageService>());
         services.AddSingleton<IDriveRestoreService>(provider => provider.GetRequiredService<GoogleDriveStorageService>());
+        services.AddSingleton<IDriveUploadFolderService>(provider => provider.GetRequiredService<GoogleDriveStorageService>());
         services.AddSingleton<IBackupStrategy, FilesBackupStrategy>();
         services.AddSingleton<IBackupStrategy, DatabaseBackupStrategy>();
         services.AddSingleton<IBackupOrchestrator, BackupOrchestrator>();

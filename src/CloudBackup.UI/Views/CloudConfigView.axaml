@@ -90,8 +90,68 @@
       </Border>
 
       <Border Classes="card">
+        <StackPanel Spacing="12">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="step-title" Text="4. Configuração de envio"/>
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="O CloudBackup cria uma pasta com este nome dentro da pasta do Drive acima e guarda tudo o que enviar dentro dela, para não misturar com outros arquivos."/>
+          </StackPanel>
+
+          <StackPanel Spacing="6">
+            <TextBlock Classes="field-label" Text="Nome da pasta dos backups (obrigatório)"/>
+            <TextBox Text="{Binding UploadFolderName, Mode=TwoWay}" MaxLength="100"
+                     Watermark="Ex.: Backups Empresa"/>
+            <TextBlock Text="{Binding UploadFolderError}" Foreground="#FF8A80" TextWrapping="Wrap"
+                       IsVisible="{Binding HasUploadFolderError}"/>
+            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding !HasUploadFolderError}">
+              <Border Classes="dot ok" IsVisible="{Binding UploadFolderLinked}" VerticalAlignment="Center"/>
+              <Border Classes="dot pending" IsVisible="{Binding !UploadFolderLinked}" VerticalAlignment="Center"/>
+              <TextBlock Classes="muted" Text="{Binding UploadFolderStatus}" TextWrapping="Wrap"/>
+            </StackPanel>
+          </StackPanel>
+
+          <Border Height="1" Background="#262B36"/>
+
+          <StackPanel Spacing="8">
+            <TextBlock Classes="field-label" Text="Subpastas (opcional)"/>
+            <CheckBox IsChecked="{Binding SubfolderPerComputer, Mode=TwoWay}">
+              <StackPanel Spacing="1">
+                <TextBlock Text="Por computador" FontWeight="SemiBold"/>
+                <TextBlock Classes="muted" FontSize="12" Text="{Binding ComputerOptionText}" TextWrapping="Wrap"/>
+              </StackPanel>
+            </CheckBox>
+            <CheckBox IsChecked="{Binding SubfolderPerType, Mode=TwoWay}">
+              <StackPanel Spacing="1">
+                <TextBlock Text="Por tipo" FontWeight="SemiBold"/>
+                <TextBlock Classes="muted" FontSize="12" Text="Separa em Arquivos e Bancos de dados." TextWrapping="Wrap"/>
+              </StackPanel>
+            </CheckBox>
+            <CheckBox IsChecked="{Binding SubfolderPerJob, Mode=TwoWay}">
+              <StackPanel Spacing="1">
+                <TextBlock Text="Por backup" FontWeight="SemiBold"/>
+                <TextBlock Classes="muted" FontSize="12" Text="Uma pasta para cada backup configurado, com o nome dele." TextWrapping="Wrap"/>
+              </StackPanel>
+            </CheckBox>
+            <CheckBox IsChecked="{Binding SubfolderPerMonth, Mode=TwoWay}">
+              <StackPanel Spacing="1">
+                <TextBlock Text="Por mês" FontWeight="SemiBold"/>
+                <TextBlock Classes="muted" FontSize="12" Text="Uma pasta por mês do envio (ex.: 2026-12)." TextWrapping="Wrap"/>
+              </StackPanel>
+            </CheckBox>
+          </StackPanel>
+
+          <Border Background="#0F1115" BorderBrush="#2A3A5C" BorderThickness="1" CornerRadius="8" Padding="12,10">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="field-label" Text="Onde um backup vai ficar"/>
+              <TextBlock Classes="mono" Text="{Binding UploadPreview}" TextWrapping="Wrap" Foreground="#9CC2FF"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
         <StackPanel Spacing="10">
-          <TextBlock Classes="step-title" Text="4. Conectar e conferir"/>
+          <TextBlock Classes="step-title" Text="5. Conectar e conferir"/>
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="Os botões abaixo salvam o formulário antes de falar com o Google."/>
           <WrapPanel Orientation="Horizontal">

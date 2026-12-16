@@ -2,6 +2,16 @@
 
 Cada push na `main` gera uma versão (número automático). Para escrever a nota de uma versão, crie a seção `## [X.Y.Z]` com o número que ela vai receber; sem seção, a nota lista os commits desde a versão anterior.
 
+## [1.4.2]
+
+- **Configuração de envio obrigatória** em 1. Google Drive: nome da pasta que o CloudBackup cria dentro da pasta de destino. Todo backup e Envio rápido vai para dentro dela.
+- Se já existir uma pasta com o mesmo nome no Drive, o programa pergunta se deve usá-la ou se você prefere outro nome.
+- Subpastas opcionais por checkbox: por computador, por tipo (Arquivos / Bancos de dados), por backup e por mês, com prévia do caminho.
+- Retenção acha os backups em qualquer subpasta e não apaga cópias de outro computador. Restaurar mostra em qual subpasta está cada backup.
+- Tópico *Organizar os envios em pastas* na Ajuda.
+
+**Atenção ao atualizar:** depois de instalar, abra 1. Google Drive, preencha *Nome da pasta dos backups* e salve. Até lá os envios são recusados.
+
 ## [1.4.1]
 
 - Release automática a cada push na `main`, com o número da versão subindo sozinho e gravado no executável.
