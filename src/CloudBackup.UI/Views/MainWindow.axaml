@@ -37,7 +37,8 @@
 
         <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,18,0,0">
           <TextBlock Text="{Binding AppVersion, StringFormat='Versão {0}'}" Classes="muted"/>
-          <TextBlock Text="{Binding PortableRoot}" TextWrapping="Wrap" Classes="mono"/>
+          <TextBlock Text="{Binding PortableRoot}" TextWrapping="Wrap" Classes="mono" FontSize="10" Foreground="#777777"
+                     ToolTip.Tip="Pasta onde o aplicativo guarda configuração, credenciais e registros."/>
         </StackPanel>
 
         <ListBox Classes="nav"
@@ -65,16 +66,22 @@
         <StackPanel Spacing="8">
           <StackPanel Orientation="Horizontal" Spacing="10">
             <TextBlock Classes="section-title" Text="{Binding SelectedNavigation.Title}" VerticalAlignment="Center"/>
-            <Border Classes="badge" VerticalAlignment="Center">
-              <TextBlock Text="{Binding EnabledJobCount, StringFormat='{}{0} habilitadas'}"/>
+            <Border Classes="badge" VerticalAlignment="Center" ToolTip.Tip="Backups ligados: entram no Fazer backup agora e no agendamento.">
+              <TextBlock Text="{Binding EnabledJobCount, StringFormat='{}{0} backup(s) ligado(s)'}"/>
             </Border>
           </StackPanel>
           <TextBlock Classes="muted" Text="{Binding SelectedNavigation.Caption}"/>
           <Border Classes="banner success" IsVisible="{Binding Activity.IsSuccess}">
-            <TextBlock Text="{Binding Activity.Message}" TextWrapping="Wrap"/>
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{Binding Activity.Message}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <Button Grid.Column="1" Classes="close" Content="✕" Command="{Binding Activity.DismissCommand}" ToolTip.Tip="Fechar aviso"/>
+            </Grid>
           </Border>
           <Border Classes="banner danger" IsVisible="{Binding Activity.IsError}">
-            <TextBlock Text="{Binding Activity.Message}" TextWrapping="Wrap"/>
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{Binding Activity.Message}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <Button Grid.Column="1" Classes="close" Content="✕" Command="{Binding Activity.DismissCommand}" ToolTip.Tip="Fechar aviso"/>
+            </Grid>
           </Border>
           <TextBlock Classes="muted"
                      Text="{Binding Activity.Message}"
@@ -84,12 +91,22 @@
         <Button Grid.Column="1"
                 Classes="primary"
                 VerticalAlignment="Top"
-                Content="Executar backups habilitados agora"
+                Content="Fazer backup agora"
                 Command="{Binding RunAllCommand}"
-                ToolTip.Tip="Run All Enabled Backups Now"/>
+                IsVisible="{Binding !IsHomeSelected}"
+                ToolTip.Tip="Salva as tarefas e roda agora todos os backups ligados."/>
       </Grid>
 
       <Panel Grid.Row="2" Margin="28,16,28,18">
+        <Panel IsVisible="{Binding IsHomeSelected}">
+          <views:HomeView DataContext="{Binding Home}"/>
+        </Panel>
+        <Panel IsVisible="{Binding IsRestoreSelected}">
+          <views:RestoreView DataContext="{Binding Restore}"/>
+        </Panel>
+        <Panel IsVisible="{Binding IsCleanupSelected}">
+          <views:LogCleanupView DataContext="{Binding Cleanup}"/>
+        </Panel>
         <Panel IsVisible="{Binding IsSendSelected}">
           <views:SendDeskView DataContext="{Binding Send}"/>
         </Panel>

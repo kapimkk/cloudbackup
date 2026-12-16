@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace CloudBackup.UI.ViewModels;
 
@@ -53,6 +54,14 @@ public partial class UiActivity : ObservableObject
     {
         Kind = NoticeKind.Error;
         Message = message;
+    }
+
+    /// <summary>Fecha a faixa de sucesso ou erro.</summary>
+    [RelayCommand]
+    private void Dismiss()
+    {
+        if (!IsRunning)
+            Info("Pronto.");
     }
 
     /// <summary>Atualiza o texto sem trocar o tom, para o andamento do backup.</summary>

@@ -15,7 +15,7 @@ namespace CloudBackup.UI.ViewModels;
 /// <summary>
 /// Caminhos, programas e PostgreSQL local. Salvar grava o config.json e os comandos.
 /// </summary>
-public partial class SettingsViewModel : ObservableObject
+public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
 {
     private readonly ConfigSectionStore _store;
     private readonly IDesktopInteraction _desktop;
@@ -23,9 +23,7 @@ public partial class SettingsViewModel : ObservableObject
     private readonly IDbCommandTemplateProvider _templates;
     private readonly EngineCatalog _catalog;
     private readonly JobsViewModel _jobs;
-    private readonly CloudConfigViewModel _cloud;
     private readonly UiActivity _activity;
-    private bool _applyingFolder;
 
     /// <summary>Cria a aba de configurações.</summary>
     public SettingsViewModel(
@@ -35,16 +33,16 @@ public partial class SettingsViewModel : ObservableObject
         IDbCommandTemplateProvider templates,
         EngineCatalog catalog,
         JobsViewModel jobs,
-        CloudConfigViewModel cloud,
+        CommandTemplatesViewModel commandTemplates,
         UiActivity activity)
     {
+        CommandTemplates = commandTemplates;
         _store = store;
         _desktop = desktop;
         _paths = paths;
         _templates = templates;
         _catalog = catalog;
         _jobs = jobs;
-        _cloud = cloud;
         _activity = activity;
         _activity.PropertyChanged += OnActivityChanged;
     }
@@ -67,33 +65,45 @@ public partial class SettingsViewModel : ObservableObject
     /// <summary>Pasta de credenciais.</summary>
     public string CredentialsDirectory => _paths.CredentialsDirectory;
 
-    /// <summary>JSON da conta Google.</summary>
-    [ObservableProperty]
-    private string _credentialsFilePath = string.Empty;
+    /// <summary>Editor do db_commands.json.</summary>
+    public CommandTemplatesViewModel CommandTemplates { get; }
 
-    /// <summary>Copia o JSON escolhido para credentials/.</summary>
+    /// <summary>Avisar quando um backup automático falhar.</summary>
     [ObservableProperty]
-    private bool _copyCredentialIntoPortableFolder = true;
+    private bool _notifyOnFailure = true;
 
-    /// <summary>ID da pasta no Drive.</summary>
+    /// <summary>Avisar também quando der certo.</summary>
     [ObservableProperty]
-    private string _targetFolderId = string.Empty;
+    private bool _notifyOnSuccess;
 
-    /// <summary>Projeto Google Cloud.</summary>
+    /// <summary>Gravar senhas cifradas (Windows).</summary>
     [ObservableProperty]
-    private string _projectId = string.Empty;
+    private bool _protectPasswords = true;
 
-    /// <summary>E-mail da conta de serviço.</summary>
-    [ObservableProperty]
-    private string _clientEmail = string.Empty;
+    /// <summary>O sistema sabe cifrar senhas.</summary>
+    public bool CanProtectPasswords => CloudBackup.Infrastructure.Security.SecretProtector.IsSupported;
 
-    /// <summary>Identificador da chave.</summary>
-    [ObservableProperty]
-    private string _privateKeyId = string.Empty;
+    /// <summary>Texto sobre a proteção conforme o sistema.</summary>
+    public string ProtectionHelp => CanProtectPasswords
+        ? "As senhas ficam cifradas no config.json e só abrem neste usuário do Windows. Se levar a pasta para outro computador, digite as senhas de novo."
+        : "No Linux as senhas ficam no config.json em texto. Proteja a pasta do aplicativo com permissões (chmod 700).";
 
-    /// <summary>Chave privada colada na tela.</summary>
-    [ObservableProperty]
-    private string _privateKey = string.Empty;
+    private string _saved = string.Empty;
+
+    /// <inheritdoc />
+    public string SectionName => "Configurações";
+
+    /// <inheritdoc />
+    public bool HasUnsavedChanges => HasLoaded && _saved.Length > 0 && Snapshot() != _saved;
+
+    /// <inheritdoc />
+    public async Task<bool> SaveChangesAsync()
+    {
+        await SaveAsync();
+        return !HasUnsavedChanges;
+    }
+
+    private string Snapshot() => string.Join("\u001f", PgDumpPath, PsqlPath, MySqlDumpPath, MySqlPath, PostgresHost, PostgresPort, PostgresUsername, PostgresPassword, NotifyOnFailure, NotifyOnSuccess, ProtectPasswords);
 
     /// <summary>pg_dump.</summary>
     [ObservableProperty]
@@ -144,37 +154,57 @@ public partial class SettingsViewModel : ObservableObject
         }
 
         var workspace = config.Workspace ?? new WorkspaceSettingsDto();
-        CredentialsFilePath = config.GoogleDrive.CredentialsFilePath;
-        _applyingFolder = true;
-        TargetFolderId = config.GoogleDrive.TargetFolderId;
-        _applyingFolder = false;
-        PgDumpPath = string.IsNullOrWhiteSpace(workspace.PgDumpPath) ? DatabaseToolLocator.Locate().PgDumpPath ?? string.Empty : workspace.PgDumpPath;
-        PsqlPath = string.IsNullOrWhiteSpace(workspace.PsqlPath) ? DatabaseToolLocator.Locate().PsqlPath ?? string.Empty : workspace.PsqlPath;
-        MySqlDumpPath = string.IsNullOrWhiteSpace(workspace.MySqlDumpPath) ? DatabaseToolLocator.Locate().MySqlDumpPath ?? string.Empty : workspace.MySqlDumpPath;
-        MySqlPath = string.IsNullOrWhiteSpace(workspace.MySqlPath) ? DatabaseToolLocator.Locate().MySqlPath ?? string.Empty : workspace.MySqlPath;
-        var account = ServiceAccountDocument.TryRead(_paths.ServiceAccountFilePath);
-        if (account is not null)
-        {
-            ProjectId = account.ProjectId;
-            ClientEmail = account.ClientEmail;
-            PrivateKeyId = account.PrivateKeyId;
-            PrivateKey = account.PrivateKey;
-        }
+        var located = DatabaseToolLocator.Locate();
+        PgDumpPath = string.IsNullOrWhiteSpace(workspace.PgDumpPath) ? located.PgDumpPath ?? string.Empty : workspace.PgDumpPath;
+        PsqlPath = string.IsNullOrWhiteSpace(workspace.PsqlPath) ? located.PsqlPath ?? string.Empty : workspace.PsqlPath;
+        MySqlDumpPath = string.IsNullOrWhiteSpace(workspace.MySqlDumpPath) ? located.MySqlDumpPath ?? string.Empty : workspace.MySqlDumpPath;
+        MySqlPath = string.IsNullOrWhiteSpace(workspace.MySqlPath) ? located.MySqlPath ?? string.Empty : workspace.MySqlPath;
         PostgresHost = workspace.PostgresHost;
         PostgresPort = workspace.PostgresPort;
         PostgresUsername = workspace.PostgresUsername;
         PostgresPassword = workspace.PostgresPassword;
+        ProtectPasswords = workspace.ProtectPasswords;
+        NotifyOnFailure = config.Notifications?.NotifyOnFailure ?? true;
+        NotifyOnSuccess = config.Notifications?.NotifyOnSuccess ?? false;
         HasLoaded = true;
+        _saved = Snapshot();
         RefreshCommands();
+        await CommandTemplates.LoadAsync();
     }
 
-    /// <summary>Escolhe o JSON da conta.</summary>
-    [RelayCommand(CanExecute = nameof(CanEdit))]
-    private async Task PickCredentialsAsync()
+    /// <summary>Linha sobre o nível de permissão atual.</summary>
+    public string PrivilegeText => CloudBackup.Infrastructure.Security.Elevation.IsElevated
+        ? "O CloudBackup está aberto como " + CloudBackup.Infrastructure.Security.Elevation.PrivilegeName + ". Tarefas ativadas agora rodam com esse acesso."
+        : "O CloudBackup está aberto como usuário comum. Para pastas do sistema (logs do PostgreSQL, IIS, /var/log), reabra como " + CloudBackup.Infrastructure.Security.Elevation.PrivilegeName + " e ative as tarefas de novo.";
+
+    /// <summary>Oferece reabrir elevado.</summary>
+    public bool CanOfferElevation => !CloudBackup.Infrastructure.Security.Elevation.IsElevated;
+
+    /// <summary>Reabre como administrador (Windows) ou mostra o comando com sudo (Linux).</summary>
+    [RelayCommand]
+    private void RestartElevated()
     {
-        var selected = await _desktop.PickJsonAsync();
-        if (!string.IsNullOrWhiteSpace(selected))
-            CredentialsFilePath = selected;
+        if (CloudBackup.Infrastructure.Security.Elevation.TryRestartElevated(out var message))
+        {
+            _desktop.CloseMainWindow();
+            return;
+        }
+
+        _activity.Error(message);
+    }
+
+    /// <summary>Abre a pasta do aplicativo no gerenciador de arquivos.</summary>
+    [RelayCommand]
+    private void OpenPortableFolder()
+    {
+        try
+        {
+            _desktop.OpenFolder(_paths.RootDirectory);
+        }
+        catch (Exception exception)
+        {
+            _activity.Error("Não foi possível abrir a pasta: " + exception.Message);
+        }
     }
 
     /// <summary>Escolhe pg_dump.</summary>
@@ -206,7 +236,11 @@ public partial class SettingsViewModel : ObservableObject
             MySqlDumpPath = tools.MySqlDumpPath;
         if (!string.IsNullOrWhiteSpace(tools.MySqlPath))
             MySqlPath = tools.MySqlPath;
-        _activity.Info("Procura concluída. Salve para gravar os caminhos encontrados.");
+        var found = new[] { tools.PgDumpPath, tools.PsqlPath, tools.MySqlDumpPath, tools.MySqlPath }
+            .Count(path => !string.IsNullOrWhiteSpace(path));
+        _activity.Info(found == 0
+            ? "Nenhum programa encontrado nas pastas padrão. Escolha o arquivo manualmente ou deixe em branco para usar o PATH."
+            : $"{found} programa(s) encontrado(s). Clique em Salvar configurações para gravar.");
     }
 
     /// <summary>Grava caminhos, PostgreSQL local e os programas usados nos comandos.</summary>
@@ -230,11 +264,6 @@ public partial class SettingsViewModel : ObservableObject
                 return;
             }
 
-            WriteAccountFile();
-            config.GoogleDrive.CredentialsFilePath = StoreCredential(CredentialsFilePath);
-            config.GoogleDrive.TargetFolderId = GoogleDriveFolderReference.ExtractFolderId(TargetFolderId);
-            TargetFolderId = config.GoogleDrive.TargetFolderId;
-            CredentialsFilePath = config.GoogleDrive.CredentialsFilePath;
             config.Workspace = new WorkspaceSettingsDto
             {
                 PgDumpPath = PgDumpPath.Trim().Trim('"'),
@@ -244,7 +273,13 @@ public partial class SettingsViewModel : ObservableObject
                 PostgresHost = string.IsNullOrWhiteSpace(PostgresHost) ? "localhost" : PostgresHost.Trim(),
                 PostgresPort = (int)port,
                 PostgresUsername = string.IsNullOrWhiteSpace(PostgresUsername) ? "postgres" : PostgresUsername.Trim(),
-                PostgresPassword = PostgresPassword ?? string.Empty
+                PostgresPassword = PostgresPassword ?? string.Empty,
+                ProtectPasswords = ProtectPasswords
+            };
+            config.Notifications = new NotificationSettingsDto
+            {
+                NotifyOnFailure = NotifyOnFailure,
+                NotifyOnSuccess = NotifyOnSuccess
             };
             ApplyPostgres(config);
             var saved = await _store.SaveAsync(config);
@@ -256,9 +291,9 @@ public partial class SettingsViewModel : ObservableObject
 
             await UpdateCommandProgramsAsync(config.Workspace).ConfigureAwait(true);
             await _catalog.ReloadAsync().ConfigureAwait(true);
-            await _jobs.LoadAsync().ConfigureAwait(true);
-            await _cloud.LoadAsync().ConfigureAwait(true);
+            await _jobs.ApplyPostgresAsync(config.Workspace).ConfigureAwait(true);
             HasLoaded = true;
+            _saved = Snapshot();
             _activity.Success("Configurações gravadas. As tarefas PostgreSQL usam este host, porta, usuário e senha.");
         }
         catch (Exception exception)
@@ -271,48 +306,12 @@ public partial class SettingsViewModel : ObservableObject
         }
     }
 
-    partial void OnTargetFolderIdChanged(string value)
-    {
-        if (_applyingFolder)
-            return;
-
-        var extracted = GoogleDriveFolderReference.ExtractFolderId(value);
-        if (string.Equals(extracted, value, StringComparison.Ordinal))
-            return;
-
-        _applyingFolder = true;
-        TargetFolderId = extracted;
-        _applyingFolder = false;
-    }
-
     private bool CanEdit() => HasLoaded && _activity.IsIdle;
 
     private async Task<string> PickProgramAsync(string current)
     {
         var selected = await _desktop.PickProgramAsync();
         return string.IsNullOrWhiteSpace(selected) ? current : selected;
-    }
-
-    private string StoreCredential(string configured)
-    {
-        if (string.IsNullOrWhiteSpace(configured))
-            return string.Empty;
-
-        var source = configured.Trim().Trim('"');
-        if (!Path.IsPathRooted(source))
-        {
-            var combined = Path.Combine(_paths.RootDirectory, source.Replace('/', Path.DirectorySeparatorChar));
-            if (File.Exists(combined))
-                source = combined;
-        }
-
-        if (CopyCredentialIntoPortableFolder && File.Exists(source))
-            return PortableCredentialImport.CopyIntoPortableFolder(_paths.RootDirectory, source);
-
-        if (File.Exists(source))
-            return PortableCredentialImport.ToConfiguredPath(_paths.RootDirectory, source);
-
-        return configured.Trim().Replace('\\', '/');
     }
 
     private static void ApplyPostgres(AppConfigDto config)
@@ -369,28 +368,10 @@ public partial class SettingsViewModel : ObservableObject
     private void RefreshCommands()
     {
         SaveCommand.NotifyCanExecuteChanged();
-        PickCredentialsCommand.NotifyCanExecuteChanged();
         PickPgDumpCommand.NotifyCanExecuteChanged();
         PickPsqlCommand.NotifyCanExecuteChanged();
         PickMySqlDumpCommand.NotifyCanExecuteChanged();
         PickMySqlCommand.NotifyCanExecuteChanged();
         DetectProgramsCommand.NotifyCanExecuteChanged();
-    }
-
-    private void WriteAccountFile()
-    {
-        var existing = ServiceAccountDocument.TryRead(_paths.ServiceAccountFilePath);
-        var key = string.IsNullOrWhiteSpace(PrivateKey) ? existing?.PrivateKey ?? string.Empty : PrivateKey;
-        if (string.IsNullOrWhiteSpace(ProjectId) && string.IsNullOrWhiteSpace(ClientEmail) && string.IsNullOrWhiteSpace(key))
-            return;
-
-        ServiceAccountDocument.Write(_paths.ServiceAccountFilePath, new ServiceAccountDocument.Fields
-        {
-            ProjectId = ProjectId,
-            ClientEmail = ClientEmail,
-            PrivateKeyId = PrivateKeyId,
-            PrivateKey = key
-        });
-        CredentialsFilePath = "credentials/chaves.json";
     }
 }

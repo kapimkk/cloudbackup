@@ -1,6 +1,6 @@
 # Conta Google no CloudBackup
 
-A conta não fica numa aba do navegador. Abra `CloudBackup.UI.exe`. Na coluna esquerda, o quarto item é **Google Drive**, com o texto Destino e conta. A janela abre em **Envio**.
+A conta não fica numa aba do navegador. Abra `CloudBackup.exe`. Na coluna esquerda, o segundo item é **1. Google Drive**, com o texto Conectar a conta. A janela abre em **Início**.
 
 Há dois modos, no campo **Autenticação**:
 

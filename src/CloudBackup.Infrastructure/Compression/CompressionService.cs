@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using CloudBackup.Domain.Abstractions;
 using CloudBackup.Domain.Exceptions;
+using CloudBackup.Infrastructure.Security;
 
 namespace CloudBackup.Infrastructure.Compression;
 
@@ -29,13 +30,15 @@ public sealed class CompressionService(ILoggerService logger) : ICompressionServ
             throw new BackupExecutionException("A pasta do ZIP de destino é inválida.");
 
         Directory.CreateDirectory(directory);
-        var planned = Collect(sourcePaths, destinationFull);
+        var denied = new List<string>();
+        var planned = Collect(sourcePaths, destinationFull, denied);
         if (planned.Count == 0)
             throw new BackupExecutionException("Nenhum arquivo de origem foi encontrado para compactar.");
 
         var totalBytes = planned.Aggregate(0L, (sum, file) => sum + Math.Max(0, file.Length));
         long written = 0;
         var added = 0;
+        var skipped = new List<string>();
         Report(progress, 0);
 
         try
@@ -52,14 +55,36 @@ public sealed class CompressionService(ILoggerService logger) : ICompressionServ
             foreach (var file in planned)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var copied = await TryCopyAsync(archive, file, cancellationToken).ConfigureAwait(false);
-                if (!copied)
+                var failure = await TryCopyAsync(archive, file, cancellationToken).ConfigureAwait(false);
+                if (failure is not null)
+                {
+                    // Um arquivo escolhido diretamente tem de entrar no backup; dentro de pastas só é avisado.
+                    if (file.SelectedDirectly)
+                    {
+                        throw new BackupExecutionException(
+                            $"O arquivo selecionado não pôde ser lido e o backup foi interrompido: {file.FullPath}. {failure}");
+                    }
+
+                    skipped.Add(file.FullPath + " — " + failure);
                     continue;
+                }
 
                 added++;
                 written += file.Length;
                 if (totalBytes > 0)
                     Report(progress, written / (double)totalBytes);
+            }
+
+            if (skipped.Count > 0 || denied.Count > 0)
+            {
+                // Lista dentro do próprio ZIP o que ficou de fora, para quem restaurar saber.
+                var report = archive.CreateEntry("_CLOUDBACKUP_NAO_INCLUIDOS.txt", CompressionLevel.Optimal);
+                await using var writer = new StreamWriter(report.Open());
+                await writer.WriteLineAsync("Itens que não entraram neste backup:").ConfigureAwait(false);
+                foreach (var line in skipped)
+                    await writer.WriteLineAsync("arquivo: " + line).ConfigureAwait(false);
+                foreach (var folder in denied)
+                    await writer.WriteLineAsync("pasta sem permissão de leitura: " + folder).ConfigureAwait(false);
             }
         }
         catch
@@ -74,6 +99,18 @@ public sealed class CompressionService(ILoggerService logger) : ICompressionServ
             throw new BackupExecutionException("Nenhum arquivo pôde ser lido. Os arquivos de origem podem estar bloqueados.");
         }
 
+        VerifyArchive(destinationFull, added);
+        if (skipped.Count > 0 || denied.Count > 0)
+        {
+            await logger.LogWarningAsync(
+                    $"{skipped.Count} arquivo(s) e {denied.Count} pasta(s) ficaram fora do ZIP (em uso ou sem permissão). A lista está em _CLOUDBACKUP_NAO_INCLUIDOS.txt dentro do ZIP. "
+                    + (denied.Count > 0 || skipped.Any(line => line.Contains("permissão", StringComparison.Ordinal)) ? Elevation.PermissionHint() : string.Empty),
+                    cancellationToken)
+                .ConfigureAwait(false);
+            foreach (var folder in denied)
+                await logger.LogWarningAsync("Pasta não lida por falta de permissão: " + folder, cancellationToken).ConfigureAwait(false);
+        }
+
         Report(progress, 1);
         await logger.LogInformationAsync(
                 $"ZIP gravado com {added.ToString(System.Globalization.CultureInfo.InvariantCulture)} arquivo(s): {destinationFull}.",
@@ -82,7 +119,7 @@ public sealed class CompressionService(ILoggerService logger) : ICompressionServ
         return destinationFull;
     }
 
-    private async Task<bool> TryCopyAsync(ZipArchive archive, PlannedFile file, CancellationToken cancellationToken)
+    private async Task<string?> TryCopyAsync(ZipArchive archive, PlannedFile file, CancellationToken cancellationToken)
     {
         try
         {
@@ -104,19 +141,20 @@ public sealed class CompressionService(ILoggerService logger) : ICompressionServ
 
             await using var entryStream = entry.Open();
             await input.CopyToAsync(entryStream, CopyBufferSize, cancellationToken).ConfigureAwait(false);
-            return true;
+            return null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            var reason = Elevation.IsPermissionError(exception) ? "sem permissão de leitura" : "em uso por outro programa";
             await logger.LogWarningAsync(
-                    $"Arquivo ignorado por estar bloqueado ou ilegível: {file.FullPath}.",
+                    $"Arquivo ignorado ({reason}): {file.FullPath}.",
                     cancellationToken)
                 .ConfigureAwait(false);
-            return false;
+            return reason;
         }
     }
 
-    private List<PlannedFile> Collect(IEnumerable<string> sourcePaths, string destinationZip)
+    private List<PlannedFile> Collect(IEnumerable<string> sourcePaths, string destinationZip, List<string> denied)
     {
         var planned = new List<PlannedFile>();
         var usedNames = new HashSet<string>(PathComparer());
@@ -129,15 +167,15 @@ public sealed class CompressionService(ILoggerService logger) : ICompressionServ
             var full = Path.GetFullPath(source.Trim());
             if (File.Exists(full))
             {
-                AddFile(planned, usedNames, full, Path.GetFileName(full), destinationZip);
+                AddFile(planned, usedNames, full, Path.GetFileName(full), destinationZip, selectedDirectly: true);
                 continue;
             }
 
             if (!Directory.Exists(full))
-                continue;
+                throw new BackupExecutionException("O item selecionado não existe mais: " + full);
 
             var rootName = new DirectoryInfo(full).Name;
-            foreach (var file in EnumerateFiles(full))
+            foreach (var file in EnumerateFiles(full, denied))
                 AddFile(planned, usedNames, file, rootName + "/" + RelativeName(full, file), destinationZip);
         }
 
@@ -149,7 +187,8 @@ public sealed class CompressionService(ILoggerService logger) : ICompressionServ
         HashSet<string> usedNames,
         string fullPath,
         string entryName,
-        string destinationZip)
+        string destinationZip,
+        bool selectedDirectly = false)
     {
         if (IsSameFile(fullPath, destinationZip))
             return;
@@ -168,10 +207,10 @@ public sealed class CompressionService(ILoggerService logger) : ICompressionServ
             length = 0;
         }
 
-        planned.Add(new PlannedFile(fullPath, safeName, length));
+        planned.Add(new PlannedFile(fullPath, safeName, length, selectedDirectly));
     }
 
-    private static IEnumerable<string> EnumerateFiles(string root)
+    private static IEnumerable<string> EnumerateFiles(string root, List<string> denied)
     {
         var pending = new Stack<string>();
         pending.Push(root);
@@ -199,10 +238,17 @@ public sealed class CompressionService(ILoggerService logger) : ICompressionServ
             IEnumerable<FileSystemInfo> children;
             try
             {
-                children = info.EnumerateFileSystemInfos();
+                children = info.EnumerateFileSystemInfos().ToList();
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
+                if (string.Equals(directory, root, StringComparison.Ordinal))
+                {
+                    throw new BackupExecutionException(
+                        "A pasta selecionada não pôde ser lida: " + root + ". " + Elevation.PermissionHint(root), exception);
+                }
+
+                denied.Add(directory);
                 continue;
             }
 
@@ -298,5 +344,34 @@ public sealed class CompressionService(ILoggerService logger) : ICompressionServ
         }
     }
 
-    private sealed record PlannedFile(string FullPath, string EntryName, long Length);
+    /// <summary>Reabre o ZIP gravado e confere se todos os arquivos estão lá e legíveis.</summary>
+    private static void VerifyArchive(string zipPath, int expectedFiles)
+    {
+        try
+        {
+            using var archive = ZipFile.OpenRead(zipPath);
+            var files = archive.Entries.Count(entry => entry.Name.Length > 0 && entry.FullName != "_CLOUDBACKUP_NAO_INCLUIDOS.txt");
+            if (files != expectedFiles)
+                throw new BackupExecutionException($"O ZIP gravado tem {files} arquivo(s), mas deveria ter {expectedFiles}.");
+
+            // O cabeçalho de cada entrada precisa abrir; um ZIP truncado falha aqui.
+            foreach (var entry in archive.Entries)
+            {
+                using var stream = entry.Open();
+                _ = stream.ReadByte();
+            }
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException)
+        {
+            TryDelete(zipPath);
+            throw new BackupExecutionException("O ZIP gerado está corrompido e foi descartado: " + exception.Message, exception);
+        }
+        catch (BackupExecutionException)
+        {
+            TryDelete(zipPath);
+            throw;
+        }
+    }
+
+    private sealed record PlannedFile(string FullPath, string EntryName, long Length, bool SelectedDirectly = false);
 }

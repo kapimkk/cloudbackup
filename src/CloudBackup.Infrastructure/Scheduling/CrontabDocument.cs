@@ -18,34 +18,48 @@ public static class CrontabDocument
         if (exitCode == 1 && error.Contains("no crontab", StringComparison.OrdinalIgnoreCase))
             return [];
 
+        if (IsNotAllowed(error))
+            throw new CloudBackup.Domain.Exceptions.BackupExecutionException(NotAllowedMessage);
+
         throw new CloudBackup.Domain.Exceptions.BackupExecutionException(
             string.IsNullOrWhiteSpace(error)
                 ? "Não foi possível ler o crontab deste usuário."
                 : "Não foi possível ler o crontab deste usuário: " + error.Trim());
     }
 
+    /// <summary>Texto quando o usuário não pode usar o crontab.</summary>
+    public const string NotAllowedMessage =
+        "Este usuário não tem permissão para usar o crontab (/etc/cron.allow ou /etc/cron.deny). Peça acesso ao administrador ou rode 'sudo ./CloudBackup' para gravar no crontab do root.";
+
+    /// <summary>Mensagem do crontab que indica falta de permissão.</summary>
+    public static bool IsNotAllowed(string? text) =>
+        !string.IsNullOrEmpty(text)
+        && (text.Contains("not allowed", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("permission denied", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("não tem permissão", StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Troca qualquer linha gerenciada pela nova e preserva o restante.</summary>
-    public static IReadOnlyList<string> Upsert(IReadOnlyList<string> lines, string managedLine)
+    public static IReadOnlyList<string> Upsert(IReadOnlyList<string> lines, string managedLine, string marker = Marker)
     {
-        var kept = lines.Where(line => !IsManaged(line)).ToList();
+        var kept = lines.Where(line => !IsManaged(line, marker)).ToList();
         kept.Add(managedLine);
         return kept;
     }
 
     /// <summary>Remove só a linha gerenciada.</summary>
-    public static IReadOnlyList<string> Remove(IReadOnlyList<string> lines)
+    public static IReadOnlyList<string> Remove(IReadOnlyList<string> lines, string marker = Marker)
     {
-        return lines.Where(line => !IsManaged(line)).ToList();
+        return lines.Where(line => !IsManaged(line, marker)).ToList();
     }
 
     /// <summary>Acha a linha gerenciada, se existir.</summary>
-    public static string? FindManaged(IReadOnlyList<string> lines)
+    public static string? FindManaged(IReadOnlyList<string> lines, string marker = Marker)
     {
-        return lines.FirstOrDefault(IsManaged);
+        return lines.FirstOrDefault(line => IsManaged(line, marker));
     }
 
     /// <summary>Monta a linha de cron com pasta, executável e log citados.</summary>
-    public static string BuildLine(string cronExpression, PortableLaunchCommand launch, string logFilePath)
+    public static string BuildLine(string cronExpression, PortableLaunchCommand launch, string logFilePath, string marker = Marker)
     {
         var executable = Quote(launch.FileName);
         var arguments = string.Join(' ', launch.Arguments.Select(QuoteIfNeeded));
@@ -59,7 +73,7 @@ public static class CrontabDocument
             ">>",
             Quote(logFilePath),
             "2>&1",
-            Marker);
+            marker);
     }
 
     /// <summary>Lê o executável citado depois de <c>&amp;&amp;</c>.</summary>
@@ -86,7 +100,7 @@ public static class CrontabDocument
             if (rest.Length == 0
                 || rest.StartsWith(">>", StringComparison.Ordinal)
                 || rest.StartsWith("2>&1", StringComparison.Ordinal)
-                || rest.StartsWith(Marker, StringComparison.Ordinal))
+                || rest.StartsWith("# CloudBackupPortable_", StringComparison.Ordinal))
             {
                 break;
             }
@@ -106,8 +120,8 @@ public static class CrontabDocument
         return string.Join('\n', lines) + "\n";
     }
 
-    private static bool IsManaged(string line) =>
-        line.Contains(Marker, StringComparison.Ordinal);
+    private static bool IsManaged(string line, string marker) =>
+        line.Contains(marker, StringComparison.Ordinal);
 
     private static IReadOnlyList<string> Split(string output)
     {

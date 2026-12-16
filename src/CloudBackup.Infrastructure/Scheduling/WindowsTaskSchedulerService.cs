@@ -12,8 +12,10 @@ namespace CloudBackup.Infrastructure.Scheduling;
 /// <summary>
 /// Registra a tarefa no Agendador do Windows com schtasks e um XML, sem pedir elevação.
 /// </summary>
-public sealed class WindowsTaskSchedulerService(IProcessRunner processRunner, PortablePaths paths, ILoggerService logger) : ITaskSchedulerService
+public sealed class WindowsTaskSchedulerService(IProcessRunner processRunner, PortablePaths paths, ILoggerService logger, ScheduleProfile? profile = null) : ITaskSchedulerService
 {
+    private readonly ScheduleProfile _profile = profile ?? ScheduleProfile.Backup;
+
     /// <summary>Nome fixo da tarefa, dentro da pasta CloudBackupPortable.</summary>
     public const string TaskName = @"\CloudBackupPortable\AutoBackup";
 
@@ -22,7 +24,7 @@ public sealed class WindowsTaskSchedulerService(IProcessRunner processRunner, Po
     /// <inheritdoc />
     public async Task<ScheduleStatusInfo> GetStatusAsync(CancellationToken cancellationToken = default)
     {
-        var probe = await RunSchtasksAsync(["/Query", "/TN", TaskName], Encoding.Default, cancellationToken)
+        var probe = await RunSchtasksAsync(["/Query", "/TN", _profile.WindowsTaskName], Encoding.Default, cancellationToken)
             .ConfigureAwait(false);
         EnsureResponded(probe, "consultar");
         if (IsAccessDenied(probe))
@@ -32,11 +34,11 @@ public sealed class WindowsTaskSchedulerService(IProcessRunner processRunner, Po
         {
             return ScheduleStatusInfo.NotRegistered(
                 ScheduleStatusInfo.WindowsPlatform,
-                "Nenhum agendamento do CloudBackup está registrado para este usuário.");
+                "Nenhum agendamento de " + _profile.Title + " do CloudBackup está registrado para este usuário.");
         }
 
         var result = await RunSchtasksAsync(
-                ["/Query", "/TN", TaskName, "/XML"],
+                ["/Query", "/TN", _profile.WindowsTaskName, "/XML"],
                 SchtasksXmlEncoding,
                 cancellationToken,
                 Encoding.Default)
@@ -65,7 +67,7 @@ public sealed class WindowsTaskSchedulerService(IProcessRunner processRunner, Po
                 "A tarefa existe, mas o executável registrado não pôde ser lido.");
         }
 
-        var launch = PortableLaunchCommand.Resolve();
+        var launch = PortableLaunchCommand.Resolve(_profile.LaunchArgument);
         var mismatch = !launch.Matches(registered.FileName, registered.Arguments);
         var summary = mismatch
             ? "O agendador aponta para outro executável. A pasta portátil foi movida. Configure o agendamento de novo."
@@ -83,11 +85,16 @@ public sealed class WindowsTaskSchedulerService(IProcessRunner processRunner, Po
         if (errors.Count > 0)
             throw new BackupExecutionException(string.Join(Environment.NewLine, errors));
 
-        var launch = PortableLaunchCommand.Resolve();
+        var launch = PortableLaunchCommand.Resolve(_profile.LaunchArgument);
         Directory.CreateDirectory(paths.LogsDirectory);
-        var xmlPath = Path.Combine(paths.TempDirectory, "schedule-task.xml");
+        var xmlPath = Path.Combine(paths.TempDirectory, "schedule-task-" + Guid.NewGuid().ToString("N") + ".xml");
         Directory.CreateDirectory(paths.TempDirectory);
-        var document = WindowsScheduledTaskXml.Create(settings, launch, CurrentUser());
+        var document = WindowsScheduledTaskXml.Create(
+            settings,
+            launch,
+            CurrentUser(),
+            _profile.Description,
+            highestPrivileges: Security.Elevation.IsElevated);
         var writerSettings = new XmlWriterSettings
         {
             Encoding = SchtasksXmlEncoding,
@@ -105,7 +112,7 @@ public sealed class WindowsTaskSchedulerService(IProcessRunner processRunner, Po
         try
         {
             var result = await RunSchtasksAsync(
-                    ["/Create", "/TN", TaskName, "/XML", xmlPath, "/F"],
+                    ["/Create", "/TN", _profile.WindowsTaskName, "/XML", xmlPath, "/F"],
                     Encoding.Default,
                     cancellationToken)
                 .ConfigureAwait(false);
@@ -125,7 +132,7 @@ public sealed class WindowsTaskSchedulerService(IProcessRunner processRunner, Po
         }
 
         await logger.LogInformationAsync(
-                "Agendamento do Windows atualizado para " + launch.FileName + " --run.",
+                "Agendamento de " + _profile.Title + " do Windows atualizado para " + launch.FileName + " " + _profile.LaunchArgument + ".",
                 cancellationToken)
             .ConfigureAwait(false);
     }
@@ -133,7 +140,7 @@ public sealed class WindowsTaskSchedulerService(IProcessRunner processRunner, Po
     /// <inheritdoc />
     public async Task UnregisterScheduleAsync(CancellationToken cancellationToken = default)
     {
-        var result = await RunSchtasksAsync(["/Delete", "/TN", TaskName, "/F"], Encoding.Default, cancellationToken)
+        var result = await RunSchtasksAsync(["/Delete", "/TN", _profile.WindowsTaskName, "/F"], Encoding.Default, cancellationToken)
             .ConfigureAwait(false);
         EnsureResponded(result, "remover");
         if (IsAccessDenied(result))
@@ -145,7 +152,7 @@ public sealed class WindowsTaskSchedulerService(IProcessRunner processRunner, Po
                 "O schtasks não removeu o agendamento. " + FirstLine(result.StandardError, result.StandardOutput));
         }
 
-        await logger.LogInformationAsync("Agendamento do Windows removido.", cancellationToken).ConfigureAwait(false);
+        await logger.LogInformationAsync("Agendamento de " + _profile.Title + " do Windows removido.", cancellationToken).ConfigureAwait(false);
     }
 
     private Task<ProcessResult> RunSchtasksAsync(
@@ -203,7 +210,9 @@ public sealed class WindowsTaskSchedulerService(IProcessRunner processRunner, Po
     private static BackupExecutionException AccessDenied()
     {
         return new BackupExecutionException(
-            "O Agendador de Tarefas recusou o registro para este usuário. Use a mesma conta que deve executar o backup. Uma tarefa pessoal não precisa de administrador, mas a política do computador pode bloquear o schtasks.");
+            Security.Elevation.IsElevated
+                ? "O Agendador de Tarefas recusou o pedido mesmo como administrador. A política do computador pode estar bloqueando o schtasks."
+                : "O Agendador de Tarefas recusou o pedido. Se a tarefa foi criada antes com o CloudBackup aberto como administrador, use 'Reabrir como administrador' para alterá-la ou removê-la. A política do computador também pode bloquear o schtasks.");
     }
 
     private static string FirstLine(string error, string output)

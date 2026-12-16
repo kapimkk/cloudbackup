@@ -15,7 +15,7 @@ public static class WindowsScheduledTaskXml
     private static readonly XNamespace Namespace = "http://schemas.microsoft.com/windows/2004/02/mit/task";
 
     /// <summary>Gera o documento importado por <c>schtasks /Create /XML</c>.</summary>
-    public static XDocument Create(ScheduleSettings settings, PortableLaunchCommand launch, string userId)
+    public static XDocument Create(ScheduleSettings settings, PortableLaunchCommand launch, string userId, string? description = null, bool highestPrivileges = false)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(launch);
@@ -25,13 +25,13 @@ public static class WindowsScheduledTaskXml
         var task = new XElement(Namespace + "Task",
             new XAttribute("version", "1.2"),
             new XElement(Namespace + "RegistrationInfo",
-                new XElement(Namespace + "Description", "Backup portátil do CloudBackup. Executa --run na pasta do aplicativo.")),
+                new XElement(Namespace + "Description", description ?? "Backup portátil do CloudBackup. Executa --run na pasta do aplicativo.")),
             new XElement(Namespace + "Principals",
                 new XElement(Namespace + "Principal",
                     new XAttribute("id", "Author"),
                     new XElement(Namespace + "UserId", userId),
                     new XElement(Namespace + "LogonType", "InteractiveToken"),
-                    new XElement(Namespace + "RunLevel", "LeastPrivilege"))),
+                    new XElement(Namespace + "RunLevel", highestPrivileges ? "HighestAvailable" : "LeastPrivilege"))),
             new XElement(Namespace + "Settings",
                 new XElement(Namespace + "Enabled", settings.Enabled),
                 new XElement(Namespace + "Hidden", true),

@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CloudBackup.UI.ViewModels"
+             x:Class="CloudBackup.UI.Views.RestoreView"
+             x:DataType="vm:RestoreViewModel">
+  <Grid RowDefinitions="Auto,*,Auto">
+    <StackPanel Spacing="8" Margin="0,0,0,12">
+      <TextBlock Classes="muted" TextWrapping="Wrap"
+                 Text="Traga de volta um backup que está na pasta do Google Drive. Escolha o arquivo, a pasta de destino e clique em Baixar."/>
+      <Grid ColumnDefinitions="Auto,*">
+        <Button Classes="primary" Content="Buscar backups no Drive" Command="{Binding RefreshCommand}"/>
+        <TextBox Grid.Column="1" Margin="12,0,0,0" Text="{Binding Filter, Mode=TwoWay}" Watermark="Filtrar por nome"/>
+      </Grid>
+      <TextBlock Classes="muted" Text="{Binding ListStatus}"/>
+    </StackPanel>
+
+    <ListBox Grid.Row="1" ItemsSource="{Binding Files}" SelectedItem="{Binding Selected, Mode=TwoWay}">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:RemoteBackupRow">
+          <StackPanel Spacing="2">
+            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+            <TextBlock Classes="muted" Text="{Binding Detail}"/>
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+
+    <Border Grid.Row="2" Classes="card" Margin="0,12,0,0">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="field-label" Text="Salvar em"/>
+        <Grid ColumnDefinitions="*,Auto,Auto">
+          <TextBox Classes="mono" Text="{Binding DestinationFolder, Mode=TwoWay}"/>
+          <Button Grid.Column="1" Margin="8,0,0,0" Content="Escolher..." Command="{Binding PickDestinationCommand}"/>
+          <Button Grid.Column="2" Margin="8,0,0,0" Content="Abrir pasta" Command="{Binding OpenDestinationCommand}"/>
+        </Grid>
+        <CheckBox Content="Descompactar automaticamente se for .zip" IsChecked="{Binding ExtractZip, Mode=TwoWay}"/>
+        <Button Classes="primary" HorizontalAlignment="Left" Content="Baixar backup escolhido" Command="{Binding DownloadCommand}"/>
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

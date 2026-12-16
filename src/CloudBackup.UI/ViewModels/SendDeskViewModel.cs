@@ -40,6 +40,11 @@ public partial class SendDeskViewModel : ObservableObject
             if (args.PropertyName == nameof(UiActivity.IsRunning))
                 Notify();
         };
+        SelectedPaths.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(HasSelection));
+            SendSelectionCommand.NotifyCanExecuteChanged();
+        };
     }
 
     /// <summary>Pastas e arquivos escolhidos agora.</summary>
@@ -50,6 +55,9 @@ public partial class SendDeskViewModel : ObservableObject
 
     /// <summary>Já enviados e sem mudança.</summary>
     public ObservableCollection<DeskRow> Updated { get; } = [];
+
+    /// <summary>Há pastas ou arquivos escolhidos.</summary>
+    public bool HasSelection => SelectedPaths.Count > 0;
 
     /// <summary>Há algo pendente.</summary>
     public bool HasPending => Pending.Count > 0;
@@ -95,11 +103,13 @@ public partial class SendDeskViewModel : ObservableObject
     }
 
     /// <summary>Compacta a seleção e envia ao Drive.</summary>
-    [RelayCommand(CanExecute = nameof(CanSend))]
+    [RelayCommand(CanExecute = nameof(CanSendSelection))]
     private async Task SendSelectionAsync()
     {
         await RunAsync(() => _desk.SendPathsAsync(SelectedPaths.ToList()));
     }
+
+    private bool CanSendSelection() => CanSend() && SelectedPaths.Count > 0;
 
     /// <summary>Gera o dump do PostgreSQL local e envia.</summary>
     [RelayCommand(CanExecute = nameof(CanSend))]

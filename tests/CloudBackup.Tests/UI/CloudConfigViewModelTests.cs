@@ -69,6 +69,80 @@ public sealed class CloudConfigViewModelTests : IDisposable
         Assert.Contains("Não encontrei", activity.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Typed_service_account_is_written_to_chaves_json_and_used()
+    {
+        var store = new MemoryConfiguration();
+        var cloud = new RecordingCloud(store);
+        var activity = new UiActivity();
+        var paths = new PortablePaths(_root);
+        var viewModel = new CloudConfigViewModel(
+            new ConfigSectionStore(store, store),
+            new IdleDesktop(),
+            paths,
+            cloud,
+            activity);
+        await viewModel.LoadAsync();
+        viewModel.SelectedAuthType = FieldOptions.AuthTypes.Single(option => option.Value == AuthType.ServiceAccount);
+        viewModel.UseManualKey = true;
+        viewModel.ClientEmail = "backup@projeto.iam.gserviceaccount.com";
+        viewModel.PrivateKey = "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----\n";
+        viewModel.TargetFolderId = "pasta123";
+
+        await viewModel.SaveCommand.ExecuteAsync(null);
+
+        Assert.False(activity.IsError, activity.Message);
+        Assert.True(File.Exists(paths.ServiceAccountFilePath));
+        Assert.Equal(AuthType.ServiceAccount, store.Config.GoogleDrive.AuthType);
+        Assert.Equal("credentials/chaves.json", store.Config.GoogleDrive.CredentialsFilePath);
+        Assert.Equal("projeto", viewModel.ProjectId);
+    }
+
+    [Fact]
+    public async Task Typed_service_account_requires_email_and_key()
+    {
+        var store = new MemoryConfiguration();
+        var activity = new UiActivity();
+        var viewModel = new CloudConfigViewModel(
+            new ConfigSectionStore(store, store),
+            new IdleDesktop(),
+            new PortablePaths(_root),
+            new RecordingCloud(store),
+            activity);
+        await viewModel.LoadAsync();
+        viewModel.SelectedAuthType = FieldOptions.AuthTypes.Single(option => option.Value == AuthType.ServiceAccount);
+        viewModel.UseManualKey = true;
+
+        await viewModel.SaveCommand.ExecuteAsync(null);
+
+        Assert.True(activity.IsError);
+        Assert.Equal(string.Empty, store.Config.GoogleDrive.CredentialsFilePath);
+    }
+
+    [Fact]
+    public async Task OAuth_without_token_reports_missing_authorization()
+    {
+        var store = new MemoryConfiguration();
+        store.Config.GoogleDrive.AuthType = AuthType.OAuthDesktop;
+        store.Config.GoogleDrive.CredentialsFilePath = "credentials/client_secret.json";
+        store.Config.GoogleDrive.TargetFolderId = "pasta123";
+        var viewModel = new CloudConfigViewModel(
+            new ConfigSectionStore(store, store),
+            new IdleDesktop(),
+            new PortablePaths(_root),
+            new RecordingCloud(store),
+            new UiActivity());
+
+        await viewModel.LoadAsync();
+        Assert.False(viewModel.IsReady);
+        Assert.Contains("autorizar", viewModel.AccountStatus, StringComparison.Ordinal);
+
+        Directory.CreateDirectory(Path.Combine(_root, "tokens"));
+        await File.WriteAllTextAsync(Path.Combine(_root, "tokens", "token"), "{}");
+        viewModel.RefreshTokenState();
+        Assert.True(viewModel.IsReady);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_root))
@@ -132,5 +206,13 @@ public sealed class CloudConfigViewModelTests : IDisposable
         public void OpenFolder(string path)
         {
         }
+
+        public Task<string?> PickFolderAsync(string title) => Task.FromResult<string?>(null);
+
+        public void CloseMainWindow()
+        {
+        }
+
+        public Task<int> ChooseAsync(string title, string message, IReadOnlyList<string> buttons) => Task.FromResult(0);
     }
 }

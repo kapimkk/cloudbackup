@@ -1,0 +1,87 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CloudBackup.UI.ViewModels"
+             x:Class="CloudBackup.UI.Views.HomeView"
+             x:DataType="vm:HomeViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="14" MaxWidth="820" HorizontalAlignment="Left">
+
+      <Border Classes="card hero">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="6" VerticalAlignment="Center">
+            <TextBlock Text="{Binding Headline}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="O CloudBackup copia pastas, arquivos e bancos de dados para uma pasta do seu Google Drive. Siga os passos abaixo uma vez; depois é só deixar rodando."/>
+          </StackPanel>
+          <Button Grid.Column="1"
+                  Classes="primary big"
+                  Margin="16,0,0,0"
+                  VerticalAlignment="Center"
+                  Content="Fazer backup agora"
+                  Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RunAllCommand}"
+                  ToolTip.Tip="Salva as tarefas e roda agora todos os backups ligados."/>
+        </Grid>
+      </Border>
+
+      <Border Classes="card step">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Border Classes="step-number done" IsVisible="{Binding DriveDone}"><TextBlock Text="✓"/></Border>
+          <Border Classes="step-number" IsVisible="{Binding !DriveDone}"><TextBlock Text="1"/></Border>
+          <StackPanel Grid.Column="1" Spacing="4" Margin="14,0" VerticalAlignment="Center">
+            <TextBlock Classes="step-title" Text="Conectar o Google Drive"/>
+            <TextBlock Classes="muted" Text="{Binding DriveStatus}" TextWrapping="Wrap"/>
+          </StackPanel>
+          <Button Grid.Column="2" VerticalAlignment="Center" Content="Abrir" Command="{Binding GoToDriveCommand}"/>
+        </Grid>
+      </Border>
+
+      <Border Classes="card step">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Border Classes="step-number done" IsVisible="{Binding JobsDone}"><TextBlock Text="✓"/></Border>
+          <Border Classes="step-number" IsVisible="{Binding !JobsDone}"><TextBlock Text="2"/></Border>
+          <StackPanel Grid.Column="1" Spacing="4" Margin="14,0" VerticalAlignment="Center">
+            <TextBlock Classes="step-title" Text="Escolher o que copiar"/>
+            <TextBlock Classes="muted" Text="{Binding JobsStatus}" TextWrapping="Wrap"/>
+          </StackPanel>
+          <Button Grid.Column="2" VerticalAlignment="Center" Content="Abrir" Command="{Binding GoToJobsCommand}"/>
+        </Grid>
+      </Border>
+
+      <Border Classes="card step">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Border Classes="step-number done" IsVisible="{Binding ScheduleDone}"><TextBlock Text="✓"/></Border>
+          <Border Classes="step-number" IsVisible="{Binding !ScheduleDone}"><TextBlock Text="3"/></Border>
+          <StackPanel Grid.Column="1" Spacing="4" Margin="14,0" VerticalAlignment="Center">
+            <TextBlock Classes="step-title" Text="Escolher quando copiar"/>
+            <TextBlock Classes="muted" Text="{Binding ScheduleStatus}" TextWrapping="Wrap"/>
+          </StackPanel>
+          <Button Grid.Column="2" VerticalAlignment="Center" Content="Abrir" Command="{Binding GoToScheduleCommand}"/>
+        </Grid>
+      </Border>
+
+      <Border Classes="card">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="field-label" Text="Último resultado"/>
+            <TextBlock Text="{Binding LastRun}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+            <TextBlock Classes="muted" Text="{Binding LastRunWhen}" IsVisible="{Binding LastRunWhen, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <TextBlock Classes="muted" IsVisible="{Binding LastRunFailed}" TextWrapping="Wrap"
+                       Text="Houve falha. Veja os detalhes em Registros."/>
+          </StackPanel>
+          <Button Grid.Column="1" VerticalAlignment="Top" Content="Ver registros" Command="{Binding GoToLogsCommand}"/>
+        </Grid>
+      </Border>
+
+      <Border Classes="card">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="step-title" Text="Precisa mandar algo só uma vez?"/>
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Use o Envio rápido para escolher pastas ou arquivos e mandar ao Drive na hora, sem criar um backup fixo."/>
+          </StackPanel>
+          <Button Grid.Column="1" VerticalAlignment="Center" Content="Envio rápido" Command="{Binding GoToSendCommand}"/>
+        </Grid>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

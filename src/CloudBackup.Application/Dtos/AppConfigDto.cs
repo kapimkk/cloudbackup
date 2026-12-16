@@ -17,4 +17,10 @@ public sealed class AppConfigDto
 
     /// <summary>Tarefas.</summary>
     public List<BackupJobDto> BackupJobs { get; set; } = [];
+
+    /// <summary>Avisos ao fim das execuções automáticas.</summary>
+    public NotificationSettingsDto Notifications { get; set; } = new();
+
+    /// <summary>Limpeza automática de logs.</summary>
+    public LogCleanupSettingsDto LogCleanup { get; set; } = new();
 }

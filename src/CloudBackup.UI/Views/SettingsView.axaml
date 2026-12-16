@@ -5,91 +5,17 @@
              x:DataType="vm:SettingsViewModel">
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel Spacing="14" MaxWidth="760" HorizontalAlignment="Left">
-      <Border Classes="card">
-        <StackPanel Spacing="10">
-          <TextBlock Text="Pasta do aplicativo" FontWeight="SemiBold" FontSize="16"/>
-          <TextBlock Classes="muted" TextWrapping="Wrap"
-                     Text="Estes caminhos ficam ao lado do executável. Não é preciso abrir o arquivo para vê-los."/>
-          <TextBlock Classes="field-label" Text="Raiz"/>
-          <TextBox Classes="mono" Text="{Binding PortableRoot}" IsReadOnly="True"/>
-          <TextBlock Classes="field-label" Text="config.json"/>
-          <TextBox Classes="mono" Text="{Binding ConfigFilePath}" IsReadOnly="True"/>
-          <TextBlock Classes="field-label" Text="db_commands.json"/>
-          <TextBox Classes="mono" Text="{Binding CommandsFilePath}" IsReadOnly="True"/>
-          <TextBlock Classes="field-label" Text="Logs"/>
-          <TextBox Classes="mono" Text="{Binding LogsDirectory}" IsReadOnly="True"/>
-          <TextBlock Classes="field-label" Text="Tokens"/>
-          <TextBox Classes="mono" Text="{Binding TokensDirectory}" IsReadOnly="True"/>
-          <TextBlock Classes="field-label" Text="Credenciais"/>
-          <TextBox Classes="mono" Text="{Binding CredentialsDirectory}" IsReadOnly="True"/>
-        </StackPanel>
-      </Border>
+      <TextBlock Classes="muted" TextWrapping="Wrap"
+                 Text="Só precisa mexer aqui se for fazer backup de banco de dados. A conta Google fica na aba Google Drive."/>
 
       <Border Classes="card">
         <StackPanel Spacing="10">
-          <TextBlock Text="Conta Google" FontWeight="SemiBold" FontSize="16"/>
+          <TextBlock Classes="step-title" Text="PostgreSQL deste computador"/>
           <TextBlock Classes="muted" TextWrapping="Wrap"
-                     Text="Preencha aqui. O aplicativo grava credentials/chaves.json. Não é preciso abrir o arquivo."/>
-          <TextBlock Classes="field-label" Text="Projeto"/>
-          <TextBox Text="{Binding ProjectId, Mode=TwoWay}" Watermark="meu-projeto"/>
-          <TextBlock Classes="field-label" Text="E-mail da conta de serviço"/>
-          <TextBox Text="{Binding ClientEmail, Mode=TwoWay}" Watermark="backup@meu-projeto.iam.gserviceaccount.com"/>
-          <TextBlock Classes="field-label" Text="ID da chave"/>
-          <TextBox Text="{Binding PrivateKeyId, Mode=TwoWay}"/>
-          <TextBlock Classes="field-label" Text="Chave privada"/>
-          <TextBox Text="{Binding PrivateKey, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="96"
-                   Watermark="Cole da linha BEGIN PRIVATE KEY até END PRIVATE KEY"/>
-          <TextBlock Classes="field-label" Text="Ou escolha um JSON já baixado"/>
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBox Classes="mono" Text="{Binding CredentialsFilePath, Mode=TwoWay}" Watermark="chaves.json"/>
-            <Button Grid.Column="1" Margin="8,0,0,0" Content="Escolher..." Command="{Binding PickCredentialsCommand}"/>
-          </Grid>
-          <CheckBox Content="Copiar o JSON para a pasta credentials"
-                    IsChecked="{Binding CopyCredentialIntoPortableFolder, Mode=TwoWay}"/>
-          <TextBlock Classes="field-label" Text="ID da pasta de destino"/>
-          <TextBox Text="{Binding TargetFolderId, Mode=TwoWay}" Watermark="Cole o ID ou o link da pasta"/>
-        </StackPanel>
-      </Border>
-
-      <Border Classes="card">
-        <StackPanel Spacing="10">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock Text="Programas" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/>
-            <Button Content="Detectar no sistema" Command="{Binding DetectProgramsCommand}"/>
-          </StackPanel>
-          <TextBlock Classes="muted" TextWrapping="Wrap"
-                     Text="Deixe em branco para usar o programa que estiver no PATH. Se escolher um arquivo, o comando passa a usar esse caminho."/>
-          <TextBlock Classes="field-label" Text="pg_dump"/>
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBox Classes="mono" Text="{Binding PgDumpPath, Mode=TwoWay}" Watermark="pg_dump"/>
-            <Button Grid.Column="1" Margin="8,0,0,0" Content="Escolher..." Command="{Binding PickPgDumpCommand}"/>
-          </Grid>
-          <TextBlock Classes="field-label" Text="psql"/>
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBox Classes="mono" Text="{Binding PsqlPath, Mode=TwoWay}" Watermark="psql"/>
-            <Button Grid.Column="1" Margin="8,0,0,0" Content="Escolher..." Command="{Binding PickPsqlCommand}"/>
-          </Grid>
-          <TextBlock Classes="field-label" Text="mysqldump"/>
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBox Classes="mono" Text="{Binding MySqlDumpPath, Mode=TwoWay}" Watermark="mysqldump"/>
-            <Button Grid.Column="1" Margin="8,0,0,0" Content="Escolher..." Command="{Binding PickMySqlDumpCommand}"/>
-          </Grid>
-          <TextBlock Classes="field-label" Text="mysql"/>
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBox Classes="mono" Text="{Binding MySqlPath, Mode=TwoWay}" Watermark="mysql"/>
-            <Button Grid.Column="1" Margin="8,0,0,0" Content="Escolher..." Command="{Binding PickMySqlCommand}"/>
-          </Grid>
-        </StackPanel>
-      </Border>
-
-      <Border Classes="card">
-        <StackPanel Spacing="10">
-          <TextBlock Text="PostgreSQL local" FontWeight="SemiBold" FontSize="16"/>
-          <TextBlock Classes="muted" TextWrapping="Wrap"
-                     Text="Ao salvar, host, porta, usuário e senha são aplicados a todas as tarefas PostgreSQL."/>
+                     Text="Ao salvar, host, porta, usuário e senha passam a valer para todas as tarefas PostgreSQL e para o botão Gerar dump e enviar."/>
           <Grid ColumnDefinitions="*,140">
             <StackPanel Spacing="6" Margin="0,0,12,0">
-              <TextBlock Classes="field-label" Text="Host"/>
+              <TextBlock Classes="field-label" Text="Servidor (host)"/>
               <TextBox Text="{Binding PostgresHost, Mode=TwoWay}" Watermark="localhost"/>
             </StackPanel>
             <StackPanel Grid.Column="1" Spacing="6">
@@ -105,9 +31,57 @@
             </StackPanel>
             <StackPanel Grid.Column="1" Spacing="6">
               <TextBlock Classes="field-label" Text="Senha"/>
-              <TextBox Text="{Binding PostgresPassword, Mode=TwoWay}" PasswordChar="*"/>
+              <TextBox Text="{Binding PostgresPassword, Mode=TwoWay}" PasswordChar="•" RevealPassword="False"/>
             </StackPanel>
           </Grid>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="step-title" Text="Programas de banco de dados" VerticalAlignment="Center"/>
+            <Button Grid.Column="1" Content="Procurar automaticamente" Command="{Binding DetectProgramsCommand}"
+                    ToolTip.Tip="Procura pg_dump, psql, mysqldump e mysql nas pastas padrão de instalação."/>
+          </Grid>
+          <TextBlock Classes="muted" TextWrapping="Wrap"
+                     Text="Normalmente a procura automática resolve. Deixe em branco para usar o programa que estiver no PATH."/>
+          <TextBlock Classes="field-label" Text="pg_dump (PostgreSQL)"/>
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBox Classes="mono" Text="{Binding PgDumpPath, Mode=TwoWay}" Watermark="pg_dump"/>
+            <Button Grid.Column="1" Margin="8,0,0,0" Content="Escolher..." Command="{Binding PickPgDumpCommand}"/>
+          </Grid>
+          <TextBlock Classes="field-label" Text="psql (PostgreSQL)"/>
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBox Classes="mono" Text="{Binding PsqlPath, Mode=TwoWay}" Watermark="psql"/>
+            <Button Grid.Column="1" Margin="8,0,0,0" Content="Escolher..." Command="{Binding PickPsqlCommand}"/>
+          </Grid>
+          <TextBlock Classes="field-label" Text="mysqldump (MySQL / MariaDB)"/>
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBox Classes="mono" Text="{Binding MySqlDumpPath, Mode=TwoWay}" Watermark="mysqldump"/>
+            <Button Grid.Column="1" Margin="8,0,0,0" Content="Escolher..." Command="{Binding PickMySqlDumpCommand}"/>
+          </Grid>
+          <TextBlock Classes="field-label" Text="mysql (MySQL / MariaDB)"/>
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBox Classes="mono" Text="{Binding MySqlPath, Mode=TwoWay}" Watermark="mysql"/>
+            <Button Grid.Column="1" Margin="8,0,0,0" Content="Escolher..." Command="{Binding PickMySqlCommand}"/>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="step-title" Text="Avisos e segurança"/>
+          <TextBlock Classes="muted" Text="{Binding PrivilegeText}" TextWrapping="Wrap"/>
+          <Button Content="Reabrir como administrador" Command="{Binding RestartElevatedCommand}" IsVisible="{Binding CanOfferElevation}" HorizontalAlignment="Left"/>
+          <CheckBox Content="Mostrar uma notificação quando um backup ou limpeza automática falhar"
+                    IsChecked="{Binding NotifyOnFailure, Mode=TwoWay}"/>
+          <CheckBox Content="Mostrar uma notificação também quando der tudo certo"
+                    IsChecked="{Binding NotifyOnSuccess, Mode=TwoWay}"/>
+          <CheckBox Content="Guardar as senhas de banco cifradas"
+                    IsChecked="{Binding ProtectPasswords, Mode=TwoWay}"
+                    IsEnabled="{Binding CanProtectPasswords}"/>
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding ProtectionHelp}"/>
         </StackPanel>
       </Border>
 
@@ -115,6 +89,82 @@
               HorizontalAlignment="Left"
               Content="Salvar configurações"
               Command="{Binding SaveCommand}"/>
+
+      <Expander Header="Avançado: modelos de comando de banco" HorizontalAlignment="Stretch">
+        <Grid ColumnDefinitions="200,*" DataContext="{Binding CommandTemplates}">
+          <DockPanel Margin="0,0,12,0">
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="6" Margin="0,8,0,0">
+              <Button Content="+ Novo" Command="{Binding AddCommand}"/>
+              <Button Content="Excluir" Command="{Binding RemoveCommand}"/>
+            </StackPanel>
+            <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding Selected, Mode=TwoWay}" MinHeight="140">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:CommandTemplateEditor">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Headline}" FontWeight="SemiBold"/>
+                    <TextBlock Classes="muted" Text="{Binding EngineKey}"/>
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+          <StackPanel Grid.Column="1" Spacing="8" IsVisible="{Binding HasSelected}">
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Use {host}, {port}, {user}, {password}, {database} e {output} no comando. Prefira passar a senha por variável de ambiente (ex.: PGPASSWORD={password}) para ela não aparecer na lista de processos."/>
+            <Grid ColumnDefinitions="*,*">
+              <StackPanel Spacing="6" Margin="0,0,12,0">
+                <TextBlock Classes="field-label" Text="Chave (usada nas tarefas)"/>
+                <TextBox Text="{Binding Selected.EngineKey, Mode=TwoWay}" Watermark="postgres"/>
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="6">
+                <TextBlock Classes="field-label" Text="Nome mostrado"/>
+                <TextBox Text="{Binding Selected.DisplayName, Mode=TwoWay}" Watermark="PostgreSQL"/>
+              </StackPanel>
+            </Grid>
+            <TextBlock Classes="field-label" Text="Comando do backup"/>
+            <TextBox Classes="mono" Text="{Binding Selected.CommandTemplate, Mode=TwoWay}" TextWrapping="Wrap" AcceptsReturn="False"/>
+            <TextBlock Classes="field-label" Text="Comando que lista os bancos (opcional)"/>
+            <TextBox Classes="mono" Text="{Binding Selected.DiscoveryCommandTemplate, Mode=TwoWay}" TextWrapping="Wrap"/>
+            <Grid ColumnDefinitions="140,*">
+              <StackPanel Spacing="6" Margin="0,0,12,0">
+                <TextBlock Classes="field-label" Text="Extensão do arquivo"/>
+                <TextBox Text="{Binding Selected.DefaultExtension, Mode=TwoWay}" Watermark=".dump"/>
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="6">
+                <TextBlock Classes="field-label" Text="Variáveis de ambiente (uma por linha, NOME=valor)"/>
+                <TextBox Classes="mono" Text="{Binding Selected.EnvironmentText, Mode=TwoWay}" AcceptsReturn="True" MinHeight="56" Watermark="PGPASSWORD={password}"/>
+              </StackPanel>
+            </Grid>
+            <CheckBox Content="A senha vai dentro do comando (menos seguro)" IsChecked="{Binding Selected.IncludesPasswordInArguments, Mode=TwoWay}"/>
+            <TextBlock Classes="field-label" Text="Descrição"/>
+            <TextBox Text="{Binding Selected.Description, Mode=TwoWay}"/>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Classes="primary" Content="Salvar modelos" Command="{Binding SaveCommand}"/>
+              <Button Content="Desfazer alterações" Command="{Binding DiscardCommand}"/>
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+      </Expander>
+
+      <Expander Header="Onde o aplicativo guarda os arquivos" HorizontalAlignment="Stretch">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="muted" TextWrapping="Wrap"
+                     Text="Tudo fica ao lado do executável. Copie a pasta inteira para levar o aplicativo e a configuração para outro computador."/>
+          <Button Content="Abrir pasta do aplicativo" Command="{Binding OpenPortableFolderCommand}" HorizontalAlignment="Left"/>
+          <TextBlock Classes="field-label" Text="Pasta do aplicativo"/>
+          <TextBox Classes="mono" Text="{Binding PortableRoot}" IsReadOnly="True"/>
+          <TextBlock Classes="field-label" Text="Configuração (config.json)"/>
+          <TextBox Classes="mono" Text="{Binding ConfigFilePath}" IsReadOnly="True"/>
+          <TextBlock Classes="field-label" Text="Modelos de comando de banco (db_commands.json)"/>
+          <TextBox Classes="mono" Text="{Binding CommandsFilePath}" IsReadOnly="True"/>
+          <TextBlock Classes="field-label" Text="Registros (logs)"/>
+          <TextBox Classes="mono" Text="{Binding LogsDirectory}" IsReadOnly="True"/>
+          <TextBlock Classes="field-label" Text="Autorização do Google (tokens)"/>
+          <TextBox Classes="mono" Text="{Binding TokensDirectory}" IsReadOnly="True"/>
+          <TextBlock Classes="field-label" Text="Credenciais"/>
+          <TextBox Classes="mono" Text="{Binding CredentialsDirectory}" IsReadOnly="True"/>
+        </StackPanel>
+      </Expander>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

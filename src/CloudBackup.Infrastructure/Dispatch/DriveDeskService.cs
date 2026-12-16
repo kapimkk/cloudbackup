@@ -25,7 +25,8 @@ public sealed class DriveDeskService(
     IDatabaseDiscoveryService discovery,
     IEnumerable<IBackupStrategy> strategies,
     IBackupWorkspace workspace,
-    ILoggerService logger) : IDriveDeskService
+    ILoggerService logger,
+    IDriveRestoreService? remote = null) : IDriveDeskService
 {
     /// <inheritdoc />
     public async Task<DriveDeskBoard> LoadBoardAsync(CancellationToken cancellationToken = default)
@@ -78,9 +79,10 @@ public sealed class DriveDeskService(
         var key = "paths-" + ShortHash(string.Join("\n", pathsReady));
         var ledger = await ReadLedgerAsync(cancellationToken).ConfigureAwait(false);
         var current = ledger.Items.FirstOrDefault(item => item.Key == key);
-        if (current is { Uploaded: true } && current.Fingerprint == fingerprint)
+        if (current is { Uploaded: true } && current.Fingerprint == fingerprint
+            && await StillOnDriveAsync(key, cancellationToken).ConfigureAwait(false))
         {
-            return new DriveDeskResult(false, "Esta seleção já está atualizada no Drive.");
+            return new DriveDeskResult(false, "Esta seleção já está atualizada no Drive (conferido agora).");
         }
 
         var name = pathsReady.Count == 1 ? Path.GetFileName(pathsReady[0].TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) : "Selecao";
@@ -93,6 +95,32 @@ public sealed class DriveDeskService(
         await UploadAndStoreAsync(ledger, key, name, "Arquivo ou pasta", string.Join("; ", pathsReady), fingerprint, zip, job, cancellationToken)
             .ConfigureAwait(false);
         return new DriveDeskResult(true, "Enviado para o Drive: " + name + ".");
+    }
+
+    /// <summary>
+    /// Confere no Drive se a cópia registrada ainda existe. Se foi apagada lá, envia de novo.
+    /// Sem como conferir, considera que não existe: é melhor enviar duas vezes que nenhuma.
+    /// </summary>
+    private async Task<bool> StillOnDriveAsync(string key, CancellationToken cancellationToken)
+    {
+        if (remote is null)
+            return false;
+
+        try
+        {
+            var exists = await remote.HasJobBackupAsync(key, cancellationToken).ConfigureAwait(false);
+            if (!exists)
+            {
+                await logger.LogWarningAsync("A cópia registrada desta seleção não está mais no Drive. Enviando de novo.", cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            return exists;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return false;
+        }
     }
 
     /// <inheritdoc />

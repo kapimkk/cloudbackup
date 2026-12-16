@@ -10,12 +10,15 @@ public sealed record NavigationItem(string Title, string Caption, AppSection Sec
     {
         return
         [
-            new("Envio", "Arquivos e PostgreSQL", AppSection.Send),
-            new("Configurações", "Caminhos e conta", AppSection.Settings),
-            new("Tarefas", "Arquivos e bancos", AppSection.Jobs),
-            new("Google Drive", "Destino e conta", AppSection.GoogleDrive),
-            new("Agendamento", "Execução automática", AppSection.Schedule),
-            new("Registros", "Log e modelos SQL", AppSection.Logs)
+            new("Início", "Resumo e primeiros passos", AppSection.Home),
+            new("1. Google Drive", "Conectar a conta", AppSection.GoogleDrive),
+            new("2. Backups", "O que copiar", AppSection.Jobs),
+            new("3. Agendamento", "Quando copiar", AppSection.Schedule),
+            new("Envio rápido", "Mandar algo agora", AppSection.Send),
+            new("Restaurar", "Baixar um backup do Drive", AppSection.Restore),
+            new("Limpeza de logs", "Apagar logs antigos", AppSection.LogCleanup),
+            new("Configurações", "PostgreSQL e programas", AppSection.Settings),
+            new("Registros", "Histórico e detalhes", AppSection.Logs)
         ];
     }
 }

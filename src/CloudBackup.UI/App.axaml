@@ -54,13 +54,71 @@
     </Style>
 
     <Style Selector="Border.banner.success">
-      <Setter Property="Background" Value="#2A2A2A"/>
-      <Setter Property="BorderBrush" Value="#8A8A8A"/>
+      <Setter Property="Background" Value="#16231A"/>
+      <Setter Property="BorderBrush" Value="#3F7A50"/>
     </Style>
 
     <Style Selector="Border.banner.danger">
-      <Setter Property="Background" Value="#242424"/>
-      <Setter Property="BorderBrush" Value="#5A5A5A"/>
+      <Setter Property="Background" Value="#2A1717"/>
+      <Setter Property="BorderBrush" Value="#8A3B3B"/>
+    </Style>
+
+    <Style Selector="TextBlock.step-title">
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+
+    <Style Selector="Border.card.hero">
+      <Setter Property="Padding" Value="20"/>
+      <Setter Property="Background" Value="#1E1E1E"/>
+    </Style>
+
+    <Style Selector="Border.step-number">
+      <Setter Property="Width" Value="34"/>
+      <Setter Property="Height" Value="34"/>
+      <Setter Property="CornerRadius" Value="17"/>
+      <Setter Property="Background" Value="#2A2A2A"/>
+      <Setter Property="BorderBrush" Value="#555555"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+
+    <Style Selector="Border.step-number TextBlock">
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+
+    <Style Selector="Border.step-number.done">
+      <Setter Property="Background" Value="#1E3A27"/>
+      <Setter Property="BorderBrush" Value="#3F7A50"/>
+    </Style>
+
+    <Style Selector="Border.dot">
+      <Setter Property="Width" Value="10"/>
+      <Setter Property="Height" Value="10"/>
+      <Setter Property="CornerRadius" Value="5"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+
+    <Style Selector="Border.dot.ok">
+      <Setter Property="Background" Value="#4CAF6A"/>
+    </Style>
+
+    <Style Selector="Border.dot.pending">
+      <Setter Property="Background" Value="#C9A227"/>
+    </Style>
+
+    <Style Selector="Button.close">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Padding" Value="8,2"/>
+      <Setter Property="Margin" Value="8,0,0,0"/>
+      <Setter Property="VerticalAlignment" Value="Top"/>
+    </Style>
+
+    <Style Selector="Button.primary.big">
+      <Setter Property="Padding" Value="22,14"/>
+      <Setter Property="FontSize" Value="15"/>
     </Style>
 
     <Style Selector="Border.badge">

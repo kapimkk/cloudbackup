@@ -8,7 +8,9 @@ using CloudBackup.Infrastructure.Configuration;
 using CloudBackup.Infrastructure.Database;
 using CloudBackup.Infrastructure.Dispatch;
 using CloudBackup.Infrastructure.GoogleDrive;
+using CloudBackup.Infrastructure.Cleanup;
 using CloudBackup.Infrastructure.Logging;
+using CloudBackup.Infrastructure.Notifications;
 using CloudBackup.Infrastructure.Portability;
 using CloudBackup.Infrastructure.Processes;
 using CloudBackup.Infrastructure.Scheduling;
@@ -65,10 +67,19 @@ internal static class AppHost
             provider.GetRequiredService<PortablePaths>(),
             provider.GetRequiredService<ILoggerService>()));
         services.AddSingleton<ICompressionService, CompressionService>();
+        services.AddSingleton<ILogCleanupScheduler>(provider => new LogCleanupScheduler(TaskSchedulerServiceFactory.Create(
+            provider.GetRequiredService<IProcessRunner>(),
+            provider.GetRequiredService<PortablePaths>(),
+            provider.GetRequiredService<ILoggerService>(),
+            ScheduleProfile.LogCleanup)));
+        services.AddSingleton<LogCleanupService>();
+        services.AddSingleton<SystemNotifier>();
         services.AddSingleton<IDatabaseDiscoveryService, DatabaseDiscoveryService>();
         services.AddSingleton<IDriveDeskService, DriveDeskService>();
         services.AddSingleton<IGoogleDriveAuthProvider, GoogleDriveAuthProvider>();
-        services.AddSingleton<ICloudStorageService, GoogleDriveStorageService>();
+        services.AddSingleton<GoogleDriveStorageService>();
+        services.AddSingleton<ICloudStorageService>(provider => provider.GetRequiredService<GoogleDriveStorageService>());
+        services.AddSingleton<IDriveRestoreService>(provider => provider.GetRequiredService<GoogleDriveStorageService>());
         services.AddSingleton<IBackupStrategy, FilesBackupStrategy>();
         services.AddSingleton<IBackupStrategy, DatabaseBackupStrategy>();
         services.AddSingleton<IBackupOrchestrator, BackupOrchestrator>();
@@ -85,10 +96,14 @@ internal static class AppHost
             services.AddSingleton<LogsViewModel>();
             services.AddSingleton<BackupRunController>();
             services.AddSingleton<JobsViewModel>();
+            services.AddSingleton<CommandTemplatesViewModel>();
             services.AddSingleton<SettingsViewModel>();
             services.AddSingleton<SendDeskViewModel>();
             services.AddSingleton<CloudConfigViewModel>();
             services.AddSingleton<SchedulerViewModel>();
+            services.AddSingleton<HomeViewModel>();
+            services.AddSingleton<RestoreViewModel>();
+            services.AddSingleton<LogCleanupViewModel>();
             services.AddSingleton<MainWindowViewModel>();
         }
 

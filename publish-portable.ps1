@@ -8,15 +8,53 @@ if (Test-Path $Sdk) {
     $env:DOTNET_ROOT = Join-Path $env:LOCALAPPDATA "Microsoft\dotnet"
 }
 
+# Arquivos e pastas criados pelo uso. Ficam fora do SHA256SUMS e sobrevivem à republicação.
+$UserDataNames = @("config.json", "db_commands.json", "credentials", "tokens", "backup", "logs", "staging", "temp")
+
 function Publish-Portable {
     param(
         [Parameter(Mandatory = $true)][string]$Runtime
     )
 
     $Output = Join-Path $Root ("dist\CloudBackupPortable-" + $Runtime)
+
+    # Os dados do usuário (configuração, credenciais, token, backups e logs) sobrevivem à republicação.
+    $Preserved = Join-Path ([System.IO.Path]::GetTempPath()) ("cloudbackup-preserve-" + [Guid]::NewGuid().ToString("N"))
+    $UserItems = $UserDataNames | Where-Object { $_ -ne "temp" }
     if (Test-Path $Output) {
+        New-Item -ItemType Directory -Force -Path $Preserved | Out-Null
+        foreach ($item in $UserItems) {
+            $source = Join-Path $Output $item
+            if (Test-Path -LiteralPath $source) {
+                Copy-Item -LiteralPath $source -Destination (Join-Path $Preserved $item) -Recurse -Force
+            }
+        }
+        Get-ChildItem -LiteralPath $Output -Filter "client_secret*.json" -File | ForEach-Object {
+            Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $Preserved $_.Name) -Force
+        }
         Remove-Item $Output -Recurse -Force
     }
+
+    try {
+        Invoke-PortablePublish -Runtime $Runtime -Output $Output
+    }
+    finally {
+        if (Test-Path -LiteralPath $Preserved) {
+            New-Item -ItemType Directory -Force -Path $Output | Out-Null
+            Get-ChildItem -LiteralPath $Preserved | ForEach-Object {
+                Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $Output $_.Name) -Recurse -Force
+            }
+            Remove-Item -LiteralPath $Preserved -Recurse -Force
+            Write-Host "Dados do usuário preservados em $Output"
+        }
+    }
+}
+
+function Invoke-PortablePublish {
+    param(
+        [Parameter(Mandatory = $true)][string]$Runtime,
+        [Parameter(Mandatory = $true)][string]$Output
+    )
 
     dotnet publish (Join-Path $Root "src\CloudBackup.UI\CloudBackup.UI.csproj") `
         -c Release `
@@ -122,6 +160,10 @@ function Write-Sha256Sums {
 
         $relative = $file.FullName.Substring($Output.Length).TrimStart('\', '/')
         $relative = $relative.Replace('\', '/')
+        $first = $relative.Split('/')[0]
+        if ($UserDataNames -contains $first -or $first -like "client_secret*.json") {
+            continue
+        }
         $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
         $lines.Add("$hash  $relative")
     }
@@ -133,9 +175,9 @@ Publish-Portable "win-x64"
 Publish-Portable "linux-x64"
 
 $WindowsOutput = Join-Path $Root "dist\CloudBackupPortable-win-x64"
-$Executable = Join-Path $WindowsOutput "CloudBackup.UI.exe"
+$Executable = Join-Path $WindowsOutput "CloudBackup.exe"
 if (-not (Test-Path -LiteralPath $Executable)) {
-    throw "A publicação do Windows não gerou CloudBackup.UI.exe."
+    throw "A publicação do Windows não gerou CloudBackup.exe."
 }
 
 Copy-Item (Join-Path $Root "packaging\verify-and-trust.ps1") (Join-Path $WindowsOutput "verify-and-trust.ps1") -Force

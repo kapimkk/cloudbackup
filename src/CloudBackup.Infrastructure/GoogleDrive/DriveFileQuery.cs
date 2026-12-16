@@ -32,6 +32,22 @@ public static class DriveFileQuery
     }
 
     /// <summary>Escapa aspas e barras para a linguagem de consulta do Drive.</summary>
+    /// <summary>
+    /// Confere, já com o arquivo em mãos, se ele pertence mesmo à tarefa. A consulta por nome usa
+    /// "contains" no Drive e pegaria "mydb_..." para a tarefa "db"; aqui o prefixo precisa ser exato
+    /// e um arquivo marcado com o id de outra tarefa nunca entra.
+    /// </summary>
+    public static bool BelongsToJob(string? name, IDictionary<string, string>? appProperties, string? jobId, string? jobName)
+    {
+        if (appProperties is not null && appProperties.TryGetValue(JobIdProperty, out var owner) && !string.IsNullOrWhiteSpace(owner))
+            return !string.IsNullOrWhiteSpace(jobId) && string.Equals(owner, jobId.Trim(), StringComparison.Ordinal);
+
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(jobName))
+            return false;
+
+        return name.StartsWith(NamePrefix(jobName), StringComparison.OrdinalIgnoreCase);
+    }
+
     public static string Escape(string? value)
     {
         if (string.IsNullOrEmpty(value))

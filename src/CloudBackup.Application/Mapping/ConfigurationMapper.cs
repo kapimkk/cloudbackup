@@ -20,7 +20,51 @@ public static class ConfigurationMapper
             GoogleDrive = ToDto(config.GoogleDrive ?? new GoogleDriveSettings()),
             Schedule = ToDto(config.Schedule ?? new ScheduleSettings()),
             Workspace = ToDto(config.Workspace ?? new WorkspaceSettings()),
-            BackupJobs = (config.BackupJobs ?? []).Select(ToDto).ToList()
+            BackupJobs = (config.BackupJobs ?? []).Select(ToDto).ToList(),
+            Notifications = new NotificationSettingsDto
+            {
+                NotifyOnFailure = config.Notifications?.NotifyOnFailure ?? true,
+                NotifyOnSuccess = config.Notifications?.NotifyOnSuccess ?? false
+            },
+            LogCleanup = ToDto(config.LogCleanup ?? new LogCleanupSettings())
+        };
+    }
+
+    private static LogCleanupSettingsDto ToDto(LogCleanupSettings settings)
+    {
+        return new LogCleanupSettingsDto
+        {
+            Schedule = ToDto(settings.Schedule ?? new ScheduleSettings()),
+            Rules = (settings.Rules ?? []).Select(rule => new LogCleanupRuleDto
+            {
+                Id = rule.Id,
+                Name = rule.Name,
+                IsEnabled = rule.IsEnabled,
+                FolderPath = rule.FolderPath,
+                Extensions = rule.Extensions?.ToList() ?? [],
+                OlderThanDays = rule.OlderThanDays,
+                IncludeSubfolders = rule.IncludeSubfolders,
+                DeleteEmptyFolders = rule.DeleteEmptyFolders
+            }).ToList()
+        };
+    }
+
+    private static LogCleanupSettings ToDomain(LogCleanupSettingsDto dto)
+    {
+        return new LogCleanupSettings
+        {
+            Schedule = ToDomain(dto.Schedule ?? new ScheduleSettingsDto()),
+            Rules = (dto.Rules ?? []).Where(rule => rule is not null).Select(rule => new LogCleanupRule
+            {
+                Id = rule.Id ?? string.Empty,
+                Name = rule.Name ?? string.Empty,
+                IsEnabled = rule.IsEnabled,
+                FolderPath = rule.FolderPath ?? string.Empty,
+                Extensions = rule.Extensions?.ToList() ?? [],
+                OlderThanDays = rule.OlderThanDays,
+                IncludeSubfolders = rule.IncludeSubfolders,
+                DeleteEmptyFolders = rule.DeleteEmptyFolders
+            }).ToList()
         };
     }
 
@@ -35,7 +79,13 @@ public static class ConfigurationMapper
             GoogleDrive = ToDomain(dto.GoogleDrive ?? new GoogleDriveSettingsDto()),
             Schedule = ToDomain(dto.Schedule ?? new ScheduleSettingsDto()),
             Workspace = ToDomain(dto.Workspace ?? new WorkspaceSettingsDto()),
-            BackupJobs = (dto.BackupJobs ?? []).Select(ToDomain).ToList()
+            BackupJobs = (dto.BackupJobs ?? []).Select(ToDomain).ToList(),
+            Notifications = new NotificationSettings
+            {
+                NotifyOnFailure = dto.Notifications?.NotifyOnFailure ?? true,
+                NotifyOnSuccess = dto.Notifications?.NotifyOnSuccess ?? false
+            },
+            LogCleanup = ToDomain(dto.LogCleanup ?? new LogCleanupSettingsDto())
         };
 
         config.Normalize();
@@ -136,7 +186,8 @@ public static class ConfigurationMapper
             PostgresHost = settings.PostgresHost,
             PostgresPort = settings.PostgresPort,
             PostgresUsername = settings.PostgresUsername,
-            PostgresPassword = settings.PostgresPassword
+            PostgresPassword = settings.PostgresPassword,
+            ProtectPasswords = settings.ProtectPasswords
         };
     }
 
@@ -151,7 +202,8 @@ public static class ConfigurationMapper
             PostgresHost = dto.PostgresHost?.Trim() ?? string.Empty,
             PostgresPort = dto.PostgresPort,
             PostgresUsername = dto.PostgresUsername?.Trim() ?? string.Empty,
-            PostgresPassword = dto.PostgresPassword ?? string.Empty
+            PostgresPassword = dto.PostgresPassword ?? string.Empty,
+            ProtectPasswords = dto.ProtectPasswords
         };
     }
 

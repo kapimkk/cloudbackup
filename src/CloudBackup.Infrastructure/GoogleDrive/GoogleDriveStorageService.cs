@@ -19,7 +19,7 @@ public sealed class GoogleDriveStorageService(
     IConfigService configService,
     IGoogleDriveAuthProvider authProvider,
     IRuntimeContext runtime,
-    ILoggerService logger) : ICloudStorageService
+    ILoggerService logger) : ICloudStorageService, IDriveRestoreService
 {
     /// <summary>Bloco de 10 MiB, múltiplo do mínimo exigido pelo upload resumível.</summary>
     public const int UploadChunkSize = 10 * 1024 * 1024;
@@ -40,6 +40,7 @@ public sealed class GoogleDriveStorageService(
         var settings = await LoadSettingsAsync(cancellationToken).ConfigureAwait(false);
         var folderId = RequireFolderId(settings);
         var length = new FileInfo(localFilePath).Length;
+        var localMd5 = await ComputeMd5Async(localFilePath, cancellationToken).ConfigureAwait(false);
         await using var stream = new FileStream(
             localFilePath,
             FileMode.Open,
@@ -50,7 +51,7 @@ public sealed class GoogleDriveStorageService(
 
         await UsingServiceAsync(settings, async service =>
         {
-            await UploadWithRetryAsync(service, stream, length, localFilePath, folderId, job, progress, cancellationToken)
+            await UploadWithRetryAsync(service, stream, length, localMd5, localFilePath, folderId, job, progress, cancellationToken)
                 .ConfigureAwait(false);
             return true;
         }, cancellationToken).ConfigureAwait(false);
@@ -215,6 +216,7 @@ public sealed class GoogleDriveStorageService(
         DriveService service,
         FileStream stream,
         long length,
+        string localMd5,
         string localFilePath,
         string folderId,
         BackupJob job,
@@ -239,7 +241,7 @@ public sealed class GoogleDriveStorageService(
 
             var upload = service.Files.Create(metadata, stream, MimeType(localFilePath));
             upload.SupportsAllDrives = true;
-            upload.Fields = "id,name,size";
+            upload.Fields = "id,name,size,md5Checksum";
             upload.ChunkSize = UploadChunkSize;
             var milestones = new UploadMilestones(logger, length, progress);
             upload.ProgressChanged += milestones.OnProgress;
@@ -259,11 +261,24 @@ public sealed class GoogleDriveStorageService(
             if (result.Status == UploadStatus.Completed)
             {
                 milestones.EnsureComplete(result.BytesSent);
-                await logger.LogInformationAsync(
-                        $"Upload concluído no Google Drive: {metadata.Name}.",
-                        cancellationToken)
+                var problem = await VerifyUploadAsync(service, upload.ResponseBody, length, localMd5, cancellationToken)
                     .ConfigureAwait(false);
-                return;
+                if (problem is null)
+                {
+                    await logger.LogInformationAsync(
+                            $"Upload concluído no Google Drive: {metadata.Name} (conferido: {length.ToString(CultureInfo.InvariantCulture)} bytes, MD5 igual ao arquivo local).",
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                    return;
+                }
+
+                last = new BackupExecutionException("O arquivo no Drive não confere com o local: " + problem);
+                await logger.LogWarningAsync($"Upload de {metadata.Name} não conferiu ({problem}). Enviando de novo.", cancellationToken)
+                    .ConfigureAwait(false);
+                if (attempt < 5)
+                    continue;
+
+                throw (BackupExecutionException)last;
             }
 
             if (result.Exception is not null && GoogleApiRetry.IsTransient(result.Exception) && attempt < 5)
@@ -280,6 +295,148 @@ public sealed class GoogleDriveStorageService(
         throw new BackupExecutionException(
             "O upload para o Google Drive falhou depois de várias tentativas.",
             last ?? new InvalidOperationException("Falha de upload sem detalhe."));
+    }
+
+    /// <summary>MD5 em hexadecimal minúsculo, no mesmo formato do campo md5Checksum do Drive.</summary>
+    public static async Task<string> ComputeMd5Async(string path, CancellationToken cancellationToken)
+    {
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        var hash = await System.Security.Cryptography.MD5.HashDataAsync(stream, cancellationToken).ConfigureAwait(false);
+        return Convert.ToHexString(hash).ToLowerInvariant();
+    }
+
+    /// <summary>Compara tamanho e MD5 do arquivo criado no Drive. Nulo quando confere.</summary>
+    private async Task<string?> VerifyUploadAsync(DriveService service, DriveFile? created, long length, string localMd5, CancellationToken cancellationToken)
+    {
+        if (created?.Id is null)
+            return "o Drive não devolveu o arquivo criado";
+
+        var remote = created;
+        if (remote.Md5Checksum is null || remote.Size is null)
+        {
+            var get = service.Files.Get(created.Id);
+            get.SupportsAllDrives = true;
+            get.Fields = "id,name,size,md5Checksum";
+            remote = await GoogleApiRetry.ExecuteAsync(() => get.ExecuteAsync(cancellationToken), logger, cancellationToken).ConfigureAwait(false);
+        }
+
+        string? problem = null;
+        if (remote.Size is long size && size != length)
+            problem = $"tamanho {size} no Drive, {length} no computador";
+        else if (!string.IsNullOrEmpty(remote.Md5Checksum) && !string.Equals(remote.Md5Checksum, localMd5, StringComparison.OrdinalIgnoreCase))
+            problem = "MD5 diferente";
+
+        if (problem is not null)
+        {
+            try
+            {
+                var delete = service.Files.Delete(created.Id);
+                delete.SupportsAllDrives = true;
+                await delete.ExecuteAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                await logger.LogWarningAsync("Não foi possível remover a cópia ruim do Drive: " + exception.Message, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+        }
+
+        return problem;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> HasJobBackupAsync(string jobId, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(jobId))
+            return false;
+
+        var settings = await LoadSettingsAsync(cancellationToken).ConfigureAwait(false);
+        var folderId = RequireFolderId(settings);
+        return await UsingServiceAsync(settings, async service =>
+        {
+            var files = await ListAsync(service, DriveFileQuery.ByJobId(folderId, jobId.Trim()), cancellationToken).ConfigureAwait(false);
+            return files.Count > 0;
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<RemoteBackupFile>> ListBackupsAsync(CancellationToken cancellationToken = default)
+    {
+        var settings = await LoadSettingsAsync(cancellationToken).ConfigureAwait(false);
+        var folderId = RequireFolderId(settings);
+        return await UsingServiceAsync(settings, async service =>
+        {
+            var query = $"'{DriveFileQuery.Escape(folderId)}' in parents and trashed = false and mimeType != '{FolderMimeType}'";
+            var files = await ListAsync(service, query, cancellationToken, "nextPageToken, files(id,name,size,createdTime,md5Checksum)")
+                .ConfigureAwait(false);
+            return (IReadOnlyList<RemoteBackupFile>)files
+                .Select(file => new RemoteBackupFile(file.Id, file.Name, file.Size, file.CreatedTimeDateTimeOffset, file.Md5Checksum))
+                .OrderByDescending(file => file.CreatedTime ?? DateTimeOffset.MinValue)
+                .ToList();
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task DownloadAsync(
+        RemoteBackupFile file,
+        string destinationPath,
+        IProgress<double>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        if (string.IsNullOrWhiteSpace(destinationPath))
+            throw new BackupExecutionException("Escolha onde salvar o arquivo baixado.");
+
+        var settings = await LoadSettingsAsync(cancellationToken).ConfigureAwait(false);
+        var directory = Path.GetDirectoryName(Path.GetFullPath(destinationPath));
+        if (!string.IsNullOrEmpty(directory))
+            Directory.CreateDirectory(directory);
+
+        var partial = destinationPath + ".part";
+        await UsingServiceAsync(settings, async service =>
+        {
+            var request = service.Files.Get(file.Id);
+            request.SupportsAllDrives = true;
+            request.MediaDownloader.ProgressChanged += downloadProgress =>
+            {
+                if (file.Size is > 0)
+                    progress?.Report(Math.Clamp(downloadProgress.BytesDownloaded / (double)file.Size.Value, 0, 1));
+            };
+
+            await using (var stream = new FileStream(partial, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                var result = await request.DownloadAsync(stream, cancellationToken).ConfigureAwait(false);
+                if (result.Status != Google.Apis.Download.DownloadStatus.Completed)
+                {
+                    throw new BackupExecutionException(
+                        "O download de '" + file.Name + "' não terminou: " + (result.Exception?.Message ?? "sem detalhe."));
+                }
+            }
+
+            var downloaded = new FileInfo(partial).Length;
+            if (file.Size is long expected && expected != downloaded)
+            {
+                File.Delete(partial);
+                throw new BackupExecutionException($"O download de '{file.Name}' veio incompleto ({downloaded} de {expected} bytes).");
+            }
+
+            if (!string.IsNullOrEmpty(file.Md5))
+            {
+                var md5 = await ComputeMd5Async(partial, cancellationToken).ConfigureAwait(false);
+                if (!string.Equals(md5, file.Md5, StringComparison.OrdinalIgnoreCase))
+                {
+                    File.Delete(partial);
+                    throw new BackupExecutionException($"O download de '{file.Name}' não confere com o Drive (MD5 diferente).");
+                }
+            }
+
+            File.Move(partial, destinationPath, overwrite: true);
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
+
+        progress?.Report(1);
+        await logger.LogInformationAsync($"Backup baixado do Google Drive e conferido: {file.Name} → {destinationPath}.", cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private async Task<List<DriveFile>> ListRetentionCandidatesAsync(
@@ -301,10 +458,13 @@ public sealed class GoogleDriveStorageService(
                 .ConfigureAwait(false));
         }
 
-        return files;
+        // Só arquivos que pertencem de fato a esta tarefa podem ser apagados pela retenção.
+        return files
+            .Where(file => DriveFileQuery.BelongsToJob(file.Name, file.AppProperties, job.Id, job.Name))
+            .ToList();
     }
 
-    private async Task<List<DriveFile>> ListAsync(DriveService service, string query, CancellationToken cancellationToken)
+    private async Task<List<DriveFile>> ListAsync(DriveService service, string query, CancellationToken cancellationToken, string? fields = null)
     {
         var results = new List<DriveFile>();
         string? pageToken = null;
@@ -316,7 +476,7 @@ public sealed class GoogleDriveStorageService(
             list.IncludeItemsFromAllDrives = true;
             list.Corpora = "allDrives";
             list.Spaces = "drive";
-            list.Fields = "nextPageToken, files(id,name,createdTime,appProperties)";
+            list.Fields = fields ?? "nextPageToken, files(id,name,createdTime,appProperties)";
             list.OrderBy = "createdTime desc";
             list.PageSize = 100;
             list.PageToken = pageToken;

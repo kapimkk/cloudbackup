@@ -25,6 +25,12 @@ public sealed class AppConfig
     /// <summary>Tarefas de backup.</summary>
     public List<BackupJob> BackupJobs { get; set; } = [];
 
+    /// <summary>Avisos ao fim das execuções automáticas.</summary>
+    public NotificationSettings Notifications { get; set; } = new();
+
+    /// <summary>Limpeza automática de arquivos de log.</summary>
+    public LogCleanupSettings LogCleanup { get; set; } = new();
+
     /// <summary>
     /// Configuração inicial criada quando <c>config.json</c> ainda não existe.
     /// As tarefas de exemplo nascem desabilitadas.
@@ -107,6 +113,10 @@ public sealed class AppConfig
         Workspace ??= new WorkspaceSettings();
         Workspace.Normalize();
 
+        Notifications ??= new NotificationSettings();
+        LogCleanup ??= new LogCleanupSettings();
+        LogCleanup.Normalize();
+
         BackupJobs = BackupJobs?.Where(job => job is not null).ToList() ?? [];
 
         foreach (var job in BackupJobs)
@@ -151,6 +161,9 @@ public sealed class AppConfig
         {
             errors.AddRange(Schedule.Validate());
         }
+
+        if (LogCleanup is not null)
+            errors.AddRange(LogCleanup.Validate());
 
         if (BackupJobs is null)
         {

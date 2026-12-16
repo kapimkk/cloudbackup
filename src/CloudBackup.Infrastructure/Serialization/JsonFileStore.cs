@@ -86,7 +86,20 @@ internal static class JsonFileStore
             }
 
             TryRestrictToCurrentUser(tempPath);
-            File.Move(tempPath, path, overwrite: true);
+            // Outro processo (a janela e o agendador, por exemplo) pode estar trocando o mesmo arquivo agora.
+            for (var attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    File.Move(tempPath, path, overwrite: true);
+                    break;
+                }
+                catch (Exception exception) when (attempt < 8 && exception is IOException or UnauthorizedAccessException)
+                {
+                    await Task.Delay(25 * attempt, cancellationToken).ConfigureAwait(false);
+                }
+            }
+
             TryRestrictToCurrentUser(path);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

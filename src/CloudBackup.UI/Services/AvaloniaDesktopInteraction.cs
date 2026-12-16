@@ -97,6 +97,85 @@ public sealed class AvaloniaDesktopInteraction : IDesktopInteraction
         });
     }
 
+    /// <inheritdoc />
+    public async Task<string?> PickFolderAsync(string title)
+    {
+        var storage = RequireStorage();
+        var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = title,
+            AllowMultiple = false
+        });
+
+        return LocalPaths(folders).FirstOrDefault();
+    }
+
+    /// <inheritdoc />
+    public async Task<int> ChooseAsync(string title, string message, IReadOnlyList<string> buttons)
+    {
+        var owner = MainWindow();
+        var choice = -1;
+        var dialog = new Window
+        {
+            Title = title,
+            Width = 480,
+            SizeToContent = SizeToContent.Height,
+            CanResize = false,
+            ShowInTaskbar = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#1A1A1A"))
+        };
+
+        var row = new StackPanel
+        {
+            Orientation = Avalonia.Layout.Orientation.Horizontal,
+            Spacing = 8,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right
+        };
+        for (var index = 0; index < buttons.Count; index++)
+        {
+            var captured = index;
+            var button = new Button { Content = buttons[index] };
+            if (index == 0)
+                button.Classes.Add("primary");
+            button.Click += (_, _) =>
+            {
+                choice = captured;
+                dialog.Close();
+            };
+            row.Children.Add(button);
+        }
+
+        dialog.Content = new StackPanel
+        {
+            Margin = new Avalonia.Thickness(20),
+            Spacing = 16,
+            Children =
+            {
+                new TextBlock { Text = title, FontSize = 16, FontWeight = Avalonia.Media.FontWeight.SemiBold, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                row
+            }
+        };
+
+        await dialog.ShowDialog(owner);
+        return choice;
+    }
+
+    /// <inheritdoc />
+    public void CloseMainWindow() => MainWindow().Close();
+
+    private static Window MainWindow()
+    {
+        if (Avalonia.Application.Current?.ApplicationLifetime is not Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop
+            || desktop.MainWindow is null)
+        {
+            throw new BackupExecutionException("A janela principal ainda não está pronta.");
+        }
+
+        return desktop.MainWindow;
+    }
+
     private static IStorageProvider RequireStorage()
     {
         if (Avalonia.Application.Current?.ApplicationLifetime is not Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop

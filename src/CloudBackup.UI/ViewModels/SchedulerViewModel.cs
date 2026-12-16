@@ -15,7 +15,7 @@ namespace CloudBackup.UI.ViewModels;
 /// <summary>
 /// Preferência de horário e o registro no agendador do sistema.
 /// </summary>
-public partial class SchedulerViewModel : ObservableObject
+public partial class SchedulerViewModel : ObservableObject, IUnsavedChanges
 {
     private readonly ConfigSectionStore _store;
     private readonly ITaskSchedulerService _scheduler;
@@ -123,6 +123,28 @@ public partial class SchedulerViewModel : ObservableObject
         : string.Empty;
 
     /// <summary>Lê a preferência e consulta o sistema.</summary>
+    private string _saved = string.Empty;
+
+    /// <inheritdoc />
+    public string SectionName => "Agendamento";
+
+    /// <inheritdoc />
+    public bool HasUnsavedChanges => HasLoaded && _saved.Length > 0 && Snapshot() != _saved;
+
+    /// <inheritdoc />
+    public async Task<bool> SaveChangesAsync()
+    {
+        await SaveAndRegisterAsync();
+        return !HasUnsavedChanges;
+    }
+
+    private string Snapshot()
+    {
+        var settings = BuildSettings();
+        return string.Join("|", settings.Enabled, settings.Frequency, settings.TimeOfDay, string.Join(",", settings.DaysOfWeek), settings.IntervalHours, settings.CustomCronExpression);
+    }
+
+    /// <summary>Lê a preferência e consulta o sistema.</summary>
     public async Task LoadAsync()
     {
         var (config, error) = await _store.LoadAsync();
@@ -135,6 +157,7 @@ public partial class SchedulerViewModel : ObservableObject
 
         Apply(config.Schedule);
         HasLoaded = true;
+        _saved = Snapshot();
         await RefreshStatusAsync();
     }
 
@@ -252,6 +275,7 @@ public partial class SchedulerViewModel : ObservableObject
 
             var domain = ConfigurationMapper.ToDomain(config).Schedule;
             Apply(ToDto(domain));
+            _saved = Snapshot();
             _activity.Info("Registrando o agendamento no sistema...");
             await _scheduler.RegisterOrUpdateScheduleAsync(domain);
             _activity.Success("Agendamento gravado no sistema.");

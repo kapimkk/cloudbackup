@@ -7,7 +7,16 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 publish_portable() {
     local runtime="$1"
     local output="$ROOT/dist/CloudBackupPortable-$runtime"
-    rm -rf "$output"
+    # Preserva configuração, credenciais, token, backups e logs do usuário.
+    local preserved
+    preserved="$(mktemp -d)"
+    if [ -d "$output" ]; then
+        for item in config.json db_commands.json credentials tokens backup logs staging; do
+            if [ -e "$output/$item" ]; then cp -a "$output/$item" "$preserved/"; fi
+        done
+        find "$output" -maxdepth 1 -name 'client_secret*.json' -exec cp -a {} "$preserved/" \;
+        rm -rf "$output"
+    fi
     dotnet publish "$ROOT/src/CloudBackup.UI/CloudBackup.UI.csproj" \
         -c Release \
         -r "$runtime" \
@@ -25,6 +34,8 @@ publish_portable() {
     cp "$ROOT/packaging/README-PORTABLE.txt" "$output/README-PORTABLE.txt"
     cp "$ROOT/docs/chaves-json.md" "$output/chaves-json.md"
     cp "$ROOT/docs/conta-google.md" "$output/conta-google.md"
+    cp -a "$preserved/." "$output/"
+    rm -rf "$preserved"
 }
 
 publish_portable win-x64

@@ -13,7 +13,7 @@ namespace CloudBackup.UI.ViewModels;
 /// <summary>
 /// Lista e formulário das tarefas. Salvar grava só a seção de tarefas.
 /// </summary>
-public partial class JobsViewModel : ObservableObject
+public partial class JobsViewModel : ObservableObject, IUnsavedChanges
 {
     private readonly ConfigSectionStore _store;
     private readonly IDesktopInteraction _desktop;
@@ -72,6 +72,25 @@ public partial class JobsViewModel : ObservableObject
     /// <summary>A lista está vazia.</summary>
     public bool ShowEmptyJobs => Jobs.Count == 0;
 
+    private string _saved = string.Empty;
+
+    /// <inheritdoc />
+    public string SectionName => "Backups";
+
+    /// <inheritdoc />
+    public bool HasUnsavedChanges => HasLoaded && _saved.Length > 0 && Snapshot() != _saved;
+
+    /// <inheritdoc />
+    public Task<bool> SaveChangesAsync() => SaveCoreAsync();
+
+    private string Snapshot()
+    {
+        if (!TryBuildJobs(out var jobs, out _))
+            return "invalid:" + Guid.NewGuid();
+
+        return System.Text.Json.JsonSerializer.Serialize(jobs);
+    }
+
     /// <summary>Lê as tarefas do config.json.</summary>
     public async Task LoadAsync()
     {
@@ -89,6 +108,7 @@ public partial class JobsViewModel : ObservableObject
             ?? Jobs.FirstOrDefault();
         ApplyEngines();
         HasLoaded = true;
+        _saved = Snapshot();
     }
 
     /// <summary>Acrescenta uma tarefa desligada.</summary>
@@ -216,6 +236,41 @@ public partial class JobsViewModel : ObservableObject
             SelectedJob.AddPath(path);
     }
 
+    /// <summary>
+    /// Aplica o PostgreSQL local às tarefas na memória, sem reler o disco,
+    /// para não perder edições de tarefas ainda não salvas.
+    /// </summary>
+    public Task ApplyPostgresAsync(WorkspaceSettingsDto workspace)
+    {
+        ArgumentNullException.ThrowIfNull(workspace);
+        if (!HasLoaded)
+            return LoadAsync();
+
+        var wasClean = !HasUnsavedChanges;
+
+        foreach (var job in Jobs)
+        {
+            if (!job.IsDatabaseJob || string.IsNullOrWhiteSpace(job.EngineKey))
+                continue;
+
+            if (!job.EngineKey.Equals("postgres", StringComparison.OrdinalIgnoreCase)
+                && !job.EngineKey.Equals("postgresql", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            job.Host = workspace.PostgresHost;
+            job.Port = workspace.PostgresPort;
+            job.Username = workspace.PostgresUsername;
+            job.Password = workspace.PostgresPassword;
+        }
+
+        if (wasClean)
+            _saved = Snapshot();
+
+        return Task.CompletedTask;
+    }
+
     /// <summary>Salva e executa só a tarefa informada.</summary>
     public async Task RunJobAsync(BackupJobItemViewModel job)
     {
@@ -256,6 +311,7 @@ public partial class JobsViewModel : ObservableObject
             }
 
             HasLoaded = true;
+            _saved = Snapshot();
             _activity.Success("Tarefas gravadas em config.json.");
             return true;
         }

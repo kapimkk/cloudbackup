@@ -10,8 +10,8 @@ public static class FieldOptions
     /// <summary>Tipos de autenticação do Google Drive.</summary>
     public static IReadOnlyList<EnumOption<AuthType>> AuthTypes { get; } =
     [
-        new() { Value = AuthType.ServiceAccount, Label = "Conta de serviço" },
-        new() { Value = AuthType.OAuthDesktop, Label = "OAuth (aplicativo desktop)" }
+        new() { Value = AuthType.OAuthDesktop, Label = "Minha conta Google (recomendado para Gmail)" },
+        new() { Value = AuthType.ServiceAccount, Label = "Conta de serviço (Google Workspace / empresas)" }
     ];
 
     /// <summary>Frequências de agendamento.</summary>
@@ -20,7 +20,7 @@ public static class FieldOptions
         new() { Value = ScheduleFrequency.Daily, Label = "Diária" },
         new() { Value = ScheduleFrequency.Weekly, Label = "Semanal" },
         new() { Value = ScheduleFrequency.Hourly, Label = "A cada N horas" },
-        new() { Value = ScheduleFrequency.CustomCron, Label = "Cron personalizado" }
+        new() { Value = ScheduleFrequency.CustomCron, Label = "Avançado (expressão cron)" }
     ];
 
     /// <summary>Tipos de tarefa.</summary>

@@ -14,7 +14,7 @@ namespace CloudBackup.UI.ViewModels;
 /// <summary>
 /// Conta, arquivo de credenciais e pasta de destino no Google Drive.
 /// </summary>
-public partial class CloudConfigViewModel : ObservableObject
+public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
 {
     private readonly ConfigSectionStore _store;
     private readonly IDesktopInteraction _desktop;
@@ -77,13 +77,99 @@ public partial class CloudConfigViewModel : ObservableObject
     [ObservableProperty]
     private string _connectionDetail = string.Empty;
 
+    /// <summary>Projeto Google Cloud da conta de serviço preenchida à mão.</summary>
+    [ObservableProperty]
+    private string _projectId = string.Empty;
+
+    /// <summary>E-mail da conta de serviço preenchida à mão.</summary>
+    [ObservableProperty]
+    private string _clientEmail = string.Empty;
+
+    /// <summary>Identificador da chave preenchida à mão.</summary>
+    [ObservableProperty]
+    private string _privateKeyId = string.Empty;
+
+    /// <summary>Chave privada colada na tela.</summary>
+    [ObservableProperty]
+    private string _privateKey = string.Empty;
+
+    /// <summary>Client ID do OAuth colado na tela.</summary>
+    [ObservableProperty]
+    private string _oAuthClientId = string.Empty;
+
+    /// <summary>Client secret do OAuth colado na tela.</summary>
+    [ObservableProperty]
+    private string _oAuthClientSecret = string.Empty;
+
+    /// <summary>Mostra os campos do OAuth digitado.</summary>
+    public bool ShowManualOAuthFields => IsOAuthSelected && UseManualKey;
+
+    private string _saved = string.Empty;
+
+    /// <inheritdoc />
+    public string SectionName => "Google Drive";
+
+    /// <inheritdoc />
+    public bool HasUnsavedChanges => HasLoaded && _saved.Length > 0 && Snapshot() != _saved;
+
+    /// <inheritdoc />
+    public Task<bool> SaveChangesAsync() => PersistFormAsync();
+
+    private string Snapshot() => string.Join("\u001f", SelectedAuthType.Value, CredentialsFilePath, TargetFolderId, UseManualKey, ClientEmail, PrivateKey, ProjectId, PrivateKeyId, OAuthClientId, OAuthClientSecret);
+
+    /// <summary>Usa os campos da tela em vez de um arquivo JSON baixado.</summary>
+    [ObservableProperty]
+    private bool _useManualKey;
+
+    /// <summary>Já existe um token OAuth salvo em tokens/.</summary>
+    [ObservableProperty]
+    private bool _hasOAuthToken;
+
     /// <summary>O botão de autorizar só aparece no OAuth.</summary>
     public bool IsOAuthSelected => SelectedAuthType.Value == AuthType.OAuthDesktop;
 
+    /// <summary>Os campos da conta de serviço só aparecem nesse modo.</summary>
+    public bool IsServiceAccountSelected => SelectedAuthType.Value == AuthType.ServiceAccount;
+
+    /// <summary>Mostra o seletor de arquivo quando a chave não é digitada.</summary>
+    public bool ShowCredentialFilePicker => !UseManualKey;
+
+    /// <summary>Mostra os campos da chave digitada.</summary>
+    public bool ShowManualKeyFields => IsServiceAccountSelected && UseManualKey;
+
+    /// <summary>Rótulo do arquivo de credencial conforme o modo.</summary>
+    public string CredentialFileLabel => IsOAuthSelected
+        ? "Arquivo client_secret (.json) baixado do Google Cloud"
+        : "Arquivo da chave da conta de serviço (.json)";
+
     /// <summary>Texto curto do modo escolhido.</summary>
     public string AuthHelp => IsOAuthSelected
-        ? "Use o client_secret.json de um aplicativo desktop. Autorize uma vez nesta janela. O token fica em tokens/, ao lado do executável. O --run só funciona depois dessa autorização."
-        : "Use a chave JSON de uma conta de serviço. O backup sobe sem abrir o navegador, inclusive no --run. Compartilhe a pasta de destino com o e-mail da conta de serviço.";
+        ? "Use com uma conta Gmail comum. Escolha o client_secret.json de um aplicativo desktop e clique em Autorizar no navegador uma vez. Depois disso o backup roda sozinho, inclusive pelo agendamento."
+        : "Use com Google Workspace. O backup sobe sem abrir o navegador. Compartilhe a pasta de destino com o e-mail da conta de serviço como Editor. Contas de serviço não têm espaço próprio no Gmail comum: nesse caso, use Minha conta Google.";
+
+    /// <summary>Resumo do estado da conta para o topo da aba.</summary>
+    public string AccountStatus
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(CredentialsFilePath) && !UseManualKey)
+                return "Falta escolher a credencial.";
+            if (string.IsNullOrWhiteSpace(TargetFolderId))
+                return "Falta informar a pasta do Drive.";
+            if (IsOAuthSelected && !HasOAuthToken)
+                return "Falta autorizar no navegador.";
+            if (HasConnectionResult)
+                return ConnectionSucceeded ? "Conectado. " + ConnectionDetail : "Falhou: " + ConnectionDetail;
+            return "Configurado. Clique em Testar conexão para conferir.";
+        }
+    }
+
+    /// <summary>A conta parece pronta para enviar.</summary>
+    public bool IsReady =>
+        (!string.IsNullOrWhiteSpace(CredentialsFilePath) || UseManualKey)
+        && !string.IsNullOrWhiteSpace(TargetFolderId)
+        && (!IsOAuthSelected || HasOAuthToken)
+        && !(HasConnectionResult && !ConnectionSucceeded);
 
     /// <summary>Lê a seção do Google Drive.</summary>
     public async Task LoadAsync()
@@ -102,9 +188,31 @@ public partial class CloudConfigViewModel : ObservableObject
         _applyingFolder = true;
         TargetFolderId = config.GoogleDrive.TargetFolderId;
         _applyingFolder = false;
+        var account = ServiceAccountDocument.TryRead(_paths.ServiceAccountFilePath);
+        if (account is not null)
+        {
+            ProjectId = account.ProjectId;
+            ClientEmail = account.ClientEmail;
+            PrivateKeyId = account.PrivateKeyId;
+            PrivateKey = account.PrivateKey;
+        }
+
+        var oauth = OAuthClientDocument.TryRead(ResolveExisting(config.GoogleDrive.CredentialsFilePath ?? string.Empty))
+            ?? OAuthClientDocument.TryRead(ManualOAuthFilePath);
+        if (oauth is not null)
+        {
+            OAuthClientId = oauth.ClientId;
+            OAuthClientSecret = oauth.ClientSecret;
+        }
+
+        UseManualKey = config.GoogleDrive.AuthType == AuthType.ServiceAccount
+            ? IsSameFile(config.GoogleDrive.CredentialsFilePath, _paths.ServiceAccountFilePath)
+            : IsSameFile(config.GoogleDrive.CredentialsFilePath, ManualOAuthFilePath);
         HasLoaded = true;
         HasConnectionResult = false;
+        RefreshTokenState();
         RefreshCommands();
+        _saved = Snapshot();
     }
 
     /// <summary>Escolhe o JSON e, se marcado, copia para a pasta portátil.</summary>
@@ -182,6 +290,12 @@ public partial class CloudConfigViewModel : ObservableObject
     /// </summary>
     private async Task<bool> PersistFormAsync()
     {
+        if (UseManualKey && IsServiceAccountSelected && !TryWriteManualKey())
+            return false;
+
+        if (UseManualKey && IsOAuthSelected && !TryWriteManualOAuth())
+            return false;
+
         if (string.IsNullOrWhiteSpace(CredentialsFilePath))
         {
             _activity.Error("Escolha o arquivo JSON da credencial antes de continuar.");
@@ -218,6 +332,7 @@ public partial class CloudConfigViewModel : ObservableObject
             }
 
             HasLoaded = true;
+            _saved = Snapshot();
             return true;
         }
         catch (Exception exception) when (exception is BackupExecutionException or IOException or UnauthorizedAccessException)
@@ -238,6 +353,10 @@ public partial class CloudConfigViewModel : ObservableObject
                 return;
 
             var result = await action();
+            ConnectionSucceeded = result.Success;
+            ConnectionDetail = result.Message;
+            HasConnectionResult = true;
+            RefreshTokenState();
             if (result.Success)
                 _activity.Success(result.Message);
             else
@@ -257,19 +376,46 @@ public partial class CloudConfigViewModel : ObservableObject
         }
     }
 
-    partial void OnHasConnectionResultChanged(bool value) => OnPropertyChanged(nameof(ConnectionFailed));
+    partial void OnHasConnectionResultChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ConnectionFailed));
+        NotifyStatus();
+    }
 
-    partial void OnConnectionSucceededChanged(bool value) => OnPropertyChanged(nameof(ConnectionFailed));
+    partial void OnConnectionSucceededChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ConnectionFailed));
+        NotifyStatus();
+    }
+
+    partial void OnConnectionDetailChanged(string value) => NotifyStatus();
+
+    partial void OnHasOAuthTokenChanged(bool value) => NotifyStatus();
+
+    partial void OnUseManualKeyChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowCredentialFilePicker));
+        OnPropertyChanged(nameof(ShowManualKeyFields));
+        OnPropertyChanged(nameof(ShowManualOAuthFields));
+        NotifyStatus();
+    }
 
     partial void OnSelectedAuthTypeChanged(EnumOption<AuthType> value)
     {
         OnPropertyChanged(nameof(IsOAuthSelected));
+        OnPropertyChanged(nameof(IsServiceAccountSelected));
+        OnPropertyChanged(nameof(ShowCredentialFilePicker));
+        OnPropertyChanged(nameof(ShowManualKeyFields));
+        OnPropertyChanged(nameof(CredentialFileLabel));
+        OnPropertyChanged(nameof(ShowManualOAuthFields));
         OnPropertyChanged(nameof(AuthHelp));
+        NotifyStatus();
         AuthorizeCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnTargetFolderIdChanged(string value)
     {
+        NotifyStatus();
         if (_applyingFolder)
             return;
 
@@ -294,6 +440,7 @@ public partial class CloudConfigViewModel : ObservableObject
 
     partial void OnCredentialsFilePathChanged(string value)
     {
+        NotifyStatus();
         AuthorizeCommand.NotifyCanExecuteChanged();
         TestConnectionCommand.NotifyCanExecuteChanged();
     }
@@ -321,6 +468,107 @@ public partial class CloudConfigViewModel : ObservableObject
 
         return configured;
     }
+
+    /// <summary>Relê a pasta tokens/ para saber se o OAuth já foi autorizado.</summary>
+    public void RefreshTokenState()
+    {
+        try
+        {
+            HasOAuthToken = Directory.Exists(_paths.TokensDirectory)
+                && Directory.EnumerateFiles(_paths.TokensDirectory).Any();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            HasOAuthToken = false;
+        }
+    }
+
+    private bool TryWriteManualKey()
+    {
+        var existing = ServiceAccountDocument.TryRead(_paths.ServiceAccountFilePath);
+        var key = string.IsNullOrWhiteSpace(PrivateKey) ? existing?.PrivateKey ?? string.Empty : PrivateKey;
+        if (string.IsNullOrWhiteSpace(ClientEmail) || string.IsNullOrWhiteSpace(key))
+        {
+            _activity.Error("Preencha pelo menos o e-mail da conta de serviço e a chave privada.");
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(ProjectId))
+            ProjectId = ProjectFromEmail(ClientEmail);
+
+        try
+        {
+            ServiceAccountDocument.Write(_paths.ServiceAccountFilePath, new ServiceAccountDocument.Fields
+            {
+                ProjectId = ProjectId,
+                ClientEmail = ClientEmail,
+                PrivateKeyId = PrivateKeyId,
+                PrivateKey = key
+            });
+        }
+        catch (Exception exception) when (exception is BackupExecutionException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
+        {
+            _activity.Error("Não foi possível gravar credentials/chaves.json: " + exception.Message);
+            return false;
+        }
+
+        CredentialsFilePath = PortableCredentialImport.ToConfiguredPath(_paths.RootDirectory, _paths.ServiceAccountFilePath);
+        return true;
+    }
+
+    /// <summary>Extrai o projeto de nome@PROJETO.iam.gserviceaccount.com.</summary>
+    public static string ProjectFromEmail(string email)
+    {
+        const string suffix = ".iam.gserviceaccount.com";
+        var trimmed = email?.Trim() ?? string.Empty;
+        var at = trimmed.IndexOf('@', StringComparison.Ordinal);
+        if (at < 0 || !trimmed.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+            return string.Empty;
+
+        return trimmed[(at + 1)..^suffix.Length];
+    }
+
+    private string ManualOAuthFilePath => Path.Combine(_paths.CredentialsDirectory, "client_secret.json");
+
+    private bool TryWriteManualOAuth()
+    {
+        try
+        {
+            OAuthClientDocument.Write(ManualOAuthFilePath, new OAuthClientDocument.Fields(OAuthClientId, OAuthClientSecret, string.Empty));
+        }
+        catch (Exception exception) when (exception is BackupExecutionException or IOException or UnauthorizedAccessException)
+        {
+            _activity.Error("Não foi possível gravar credentials/client_secret.json: " + exception.Message);
+            return false;
+        }
+
+        CredentialsFilePath = PortableCredentialImport.ToConfiguredPath(_paths.RootDirectory, ManualOAuthFilePath);
+        return true;
+    }
+
+    private bool IsSameFile(string? configured, string expected)
+    {
+        if (string.IsNullOrWhiteSpace(configured))
+            return false;
+
+        var absolute = Path.IsPathRooted(configured)
+            ? configured
+            : Path.Combine(_paths.RootDirectory, configured.Replace('/', Path.DirectorySeparatorChar));
+        return string.Equals(
+            Path.GetFullPath(absolute),
+            Path.GetFullPath(expected),
+            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+    }
+
+    private void NotifyStatus()
+    {
+        OnPropertyChanged(nameof(AccountStatus));
+        OnPropertyChanged(nameof(IsReady));
+        StatusChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Avisa a tela inicial que o estado da conta mudou.</summary>
+    public event EventHandler? StatusChanged;
 
     private void OnActivityChanged(object? sender, PropertyChangedEventArgs args)
     {

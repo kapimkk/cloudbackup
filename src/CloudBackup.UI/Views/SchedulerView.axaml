@@ -23,12 +23,13 @@
             <Button Classes="primary"
                     Content="Atualizar caminho no agendador"
                     Command="{Binding UpdatePathCommand}"
-                    HorizontalAlignment="Left"
-                    ToolTip.Tip="Update Path in OS Scheduler"/>
+                    HorizontalAlignment="Left"/>
           </StackPanel>
         </Border>
 
-        <CheckBox Content="Agendamento habilitado" IsChecked="{Binding ScheduleEnabled, Mode=TwoWay}"/>
+        <TextBlock Classes="muted" TextWrapping="Wrap"
+                   Text="Escolha quando os backups ligados devem rodar sozinhos. Depois clique em Ativar agendamento: o Windows passa a rodar o backup mesmo com esta janela fechada."/>
+        <CheckBox Content="Rodar automaticamente" IsChecked="{Binding ScheduleEnabled, Mode=TwoWay}"/>
         <StackPanel Spacing="6">
           <TextBlock Classes="field-label" Text="Frequência"/>
           <ComboBox ItemsSource="{Binding Frequencies}"
@@ -68,15 +69,17 @@
         <TextBlock Classes="muted" Text="{Binding ScheduleSummary}" TextWrapping="Wrap"/>
         <TextBlock Classes="muted" TextWrapping="Wrap"
                    Text="No Windows a tarefa fica oculta, na sua conta, e dispara um backup perdido se o computador estava desligado. No Linux só a linha desta aplicação entra no crontab."/>
-        <StackPanel Orientation="Horizontal" Spacing="8">
+        <WrapPanel Orientation="Horizontal">
           <Button Classes="primary"
-                  Content="Configurar no agendador do sistema"
+                  Margin="0,0,8,8"
+                  Content="Ativar agendamento"
                   Command="{Binding ConfigureCommand}"
-                  ToolTip.Tip="Configure / Update in Task Scheduler (or Crontab)"/>
-          <Button Content="Remover agendamento automático"
+                  ToolTip.Tip="Salva o horário e registra (ou atualiza) a tarefa no Agendador de Tarefas do Windows ou no crontab."/>
+          <Button Content="Desativar agendamento"
+                  Margin="0,0,8,8"
                   Command="{Binding RemoveCommand}"
-                  ToolTip.Tip="Remove Automatic Schedule"/>
-        </StackPanel>
+                  ToolTip.Tip="Tira a tarefa do agendador do sistema. Os backups continuam salvos."/>
+        </WrapPanel>
       </StackPanel>
     </Border>
   </ScrollViewer>

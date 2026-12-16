@@ -9,17 +9,20 @@ public sealed record PortableLaunchCommand(string FileName, IReadOnlyList<string
     /// Resolve o executável desta pasta. Em <c>dotnet run</c>, cai para <c>dotnet</c> e a DLL
     /// quando o processo atual é o host do SDK.
     /// </summary>
-    public static PortableLaunchCommand Resolve()
+    public static PortableLaunchCommand Resolve() => Resolve("--run");
+
+    /// <summary>Resolve o executável desta pasta com o argumento informado.</summary>
+    public static PortableLaunchCommand Resolve(string argument)
     {
         var applicationName = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name;
         if (string.IsNullOrWhiteSpace(applicationName) || applicationName.Equals("testhost", StringComparison.OrdinalIgnoreCase))
-            applicationName = "CloudBackup.UI";
+            applicationName = "CloudBackup";
 
-        return Resolve(Environment.ProcessPath, AppContext.BaseDirectory, applicationName);
+        return Resolve(Environment.ProcessPath, AppContext.BaseDirectory, applicationName, argument);
     }
 
     /// <summary>Versão testável de <see cref="Resolve()"/>.</summary>
-    public static PortableLaunchCommand Resolve(string? processPath, string baseDirectory, string applicationName)
+    public static PortableLaunchCommand Resolve(string? processPath, string baseDirectory, string applicationName, string argument = "--run")
     {
         if (string.IsNullOrWhiteSpace(baseDirectory))
             throw new ArgumentException("A pasta do aplicativo é obrigatória.", nameof(baseDirectory));
@@ -31,17 +34,17 @@ public sealed record PortableLaunchCommand(string FileName, IReadOnlyList<string
         if (IsDirectExecutable(processPath))
         {
             var full = Path.GetFullPath(processPath!);
-            return new PortableLaunchCommand(full, ["--run"], Path.GetDirectoryName(full) ?? baseDir);
+            return new PortableLaunchCommand(full, [argument], Path.GetDirectoryName(full) ?? baseDir);
         }
 
         var executableName = OperatingSystem.IsWindows() ? applicationName + ".exe" : applicationName;
         var besideDll = Path.Combine(baseDir, executableName);
         if (File.Exists(besideDll))
-            return new PortableLaunchCommand(Path.GetFullPath(besideDll), ["--run"], baseDir);
+            return new PortableLaunchCommand(Path.GetFullPath(besideDll), [argument], baseDir);
 
         var dll = Path.Combine(baseDir, applicationName + ".dll");
         var dotnet = IsDotNetHost(processPath) ? Path.GetFullPath(processPath!) : "dotnet";
-        return new PortableLaunchCommand(dotnet, [dll, "--run"], baseDir);
+        return new PortableLaunchCommand(dotnet, [dll, argument], baseDir);
     }
 
     /// <summary>Compara dois caminhos de executável, sem aspas e sem diferença de maiúsculas no Windows.</summary>

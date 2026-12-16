@@ -21,5 +21,14 @@ public enum AppSection
     Schedule = 4,
 
     /// <summary>Modelos de banco e log.</summary>
-    Logs = 5
+    Logs = 5,
+
+    /// <summary>Tela inicial com os passos.</summary>
+    Home = 6,
+
+    /// <summary>Baixar backups do Drive.</summary>
+    Restore = 7,
+
+    /// <summary>Limpeza de logs.</summary>
+    LogCleanup = 8
 }

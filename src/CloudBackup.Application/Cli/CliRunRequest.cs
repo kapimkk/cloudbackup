@@ -6,8 +6,9 @@ namespace CloudBackup.Application.Cli;
 /// </summary>
 public sealed class CliRunRequest
 {
-    private CliRunRequest(bool isHeadless, string? jobId, bool showHelp, string? error)
+    private CliRunRequest(bool isHeadless, string? jobId, bool showHelp, string? error, bool isCleanLogs = false)
     {
+        IsCleanLogs = isCleanLogs;
         IsHeadless = isHeadless;
         JobId = jobId;
         ShowHelp = showHelp;
@@ -16,6 +17,9 @@ public sealed class CliRunRequest
 
     /// <summary>Verdadeiro quando a execução deve ser headless.</summary>
     public bool IsHeadless { get; }
+
+    /// <summary>Executa a limpeza de logs configurada, sem janela.</summary>
+    public bool IsCleanLogs { get; }
 
     /// <summary>Identificador pedido em <c>--job</c>, ou nulo.</summary>
     public string? JobId { get; }
@@ -38,6 +42,7 @@ public sealed class CliRunRequest
           CloudBackup                  Abre a interface gráfica
           CloudBackup --run            Dispara o backup headless das tarefas habilitadas
           CloudBackup --run --job <id> Dispara somente a tarefa informada
+          CloudBackup --clean-logs     Executa a limpeza de logs configurada
           CloudBackup --help           Mostra esta ajuda
 
         Códigos de saída:
@@ -53,6 +58,7 @@ public sealed class CliRunRequest
         ArgumentNullException.ThrowIfNull(args);
 
         var isHeadless = false;
+        var cleanLogs = false;
         var showHelp = false;
         var jobSpecified = false;
         string? jobId = null;
@@ -66,6 +72,12 @@ public sealed class CliRunRequest
             if (Is(arg, "--help") || Is(arg, "-h") || Is(arg, "/?"))
             {
                 showHelp = true;
+                continue;
+            }
+
+            if (Is(arg, "--clean-logs"))
+            {
+                cleanLogs = true;
                 continue;
             }
 
@@ -104,8 +116,14 @@ public sealed class CliRunRequest
         if (jobSpecified && !isHeadless)
             return Invalid("A opção --job só pode ser usada junto com --run.");
 
+        if (cleanLogs && (isHeadless || jobSpecified))
+            return Invalid("A opção --clean-logs não pode ser usada junto com --run ou --job.");
+
         if (showHelp)
             return new CliRunRequest(isHeadless: false, jobId: null, showHelp: true, error: null);
+
+        if (cleanLogs)
+            return new CliRunRequest(isHeadless: true, jobId: null, showHelp: false, error: null, isCleanLogs: true);
 
         return new CliRunRequest(isHeadless, jobSpecified ? jobId!.Trim() : null, showHelp: false, error: null);
     }

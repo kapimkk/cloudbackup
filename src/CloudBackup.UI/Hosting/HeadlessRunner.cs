@@ -1,5 +1,7 @@
 using CloudBackup.Application.Cli;
 using CloudBackup.Domain.Abstractions;
+using CloudBackup.Infrastructure.Cleanup;
+using CloudBackup.Infrastructure.Notifications;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CloudBackup.UI.Hosting;
@@ -45,6 +47,9 @@ internal static class HeadlessRunner
             try
             {
                 await AppHost.EnsurePortableFilesAsync(cancellation.Token);
+                if (request.IsCleanLogs)
+                    return await RunCleanupAsync(logger, cancellation.Token);
+
                 var scope = request.JobId is null
                     ? "tarefas habilitadas"
                     : "tarefa " + request.JobId;
@@ -55,6 +60,16 @@ internal static class HeadlessRunner
                 var orchestrator = AppHost.Services.GetRequiredService<IBackupOrchestrator>();
                 var result = await orchestrator.RunAsync(request.JobId, cancellation.Token);
                 await logger.LogInformationAsync("Log do dia: " + logger.DailyLogFilePath, cancellation.Token);
+                var noJobs = result.JobsConsidered == 0 && result.Artifacts.Count == 0;
+                if (!noJobs)
+                {
+                    await NotifyAsync(
+                        result.Succeeded,
+                        result.Succeeded ? "Backup concluído" : "Backup com falha",
+                        result.Succeeded ? result.Message : result.Message + " Abra o CloudBackup e veja Registros.",
+                        cancellation.Token);
+                }
+
                 return result.Succeeded ? 0 : 1;
             }
             catch (OperationCanceledException)
@@ -66,6 +81,7 @@ internal static class HeadlessRunner
             {
                 await TryLogAsync(logger, warning: false, "Falha na execução headless.", exception);
                 TryWriteError(exception.Message);
+                await NotifyAsync(false, "CloudBackup falhou", exception.Message, CancellationToken.None);
                 return 1;
             }
         }
@@ -75,6 +91,37 @@ internal static class HeadlessRunner
                 Console.CancelKeyPress -= cancelHandler;
 
             await AppHost.DisposeAsync();
+        }
+    }
+
+    private static async Task<int> RunCleanupAsync(ILoggerService logger, CancellationToken cancellationToken)
+    {
+        await logger.LogInformationAsync("Aplicação iniciada. Modo: linha de comando (limpeza de logs).", cancellationToken);
+        var cleanup = AppHost.Services.GetRequiredService<LogCleanupService>();
+        var result = await cleanup.RunConfiguredAsync(cancellationToken);
+        await NotifyAsync(
+            result.Succeeded,
+            result.Succeeded ? "Limpeza de logs concluída" : "Limpeza de logs com problema",
+            result.Summary(simulation: false),
+            cancellationToken);
+        return result.Succeeded ? 0 : 1;
+    }
+
+    /// <summary>Respeita as preferências de aviso do config.json.</summary>
+    private static async Task NotifyAsync(bool succeeded, string title, string message, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var config = await AppHost.Services.GetRequiredService<IConfigService>().LoadAsync(cancellationToken);
+            var wanted = succeeded ? config.Notifications.NotifyOnSuccess : config.Notifications.NotifyOnFailure;
+            if (!wanted)
+                return;
+
+            await AppHost.Services.GetRequiredService<SystemNotifier>().NotifyAsync("CloudBackup: " + title, message, !succeeded, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            TryWriteError("Aviso do sistema não exibido: " + exception.Message);
         }
     }
 

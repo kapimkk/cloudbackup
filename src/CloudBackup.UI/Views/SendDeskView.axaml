@@ -9,19 +9,20 @@
       <StackPanel Spacing="14">
         <Border Classes="card">
           <StackPanel Spacing="10">
-            <TextBlock Text="Enviar agora" FontWeight="SemiBold" FontSize="16"/>
+            <TextBlock Classes="step-title" Text="Mandar pastas ou arquivos agora"/>
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="Escolha pastas ou arquivos e envie. O ZIP nasce em backup/pendentes e, depois do Drive, vai para backup/enviados."/>
+                       Text="Para um envio único. Se quer que isso se repita sozinho, crie um backup na aba 2. Backups. Se o mesmo conteúdo já foi enviado e não mudou, ele não sobe de novo."/>
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Button Content="Adicionar pasta" Command="{Binding AddFoldersCommand}"/>
               <Button Content="Adicionar arquivo" Command="{Binding AddFilesCommand}"/>
             </StackPanel>
+            <TextBlock Classes="muted" Text="Nenhuma pasta ou arquivo escolhido ainda." IsVisible="{Binding !HasSelection}"/>
             <ItemsControl ItemsSource="{Binding SelectedPaths}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
                   <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,6">
                     <TextBlock Classes="mono" Text="{Binding}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                    <Button Grid.Column="1" Margin="8,0,0,0" Content="Tirar"
+                    <Button Grid.Column="1" Margin="8,0,0,0" Content="Remover"
                             Command="{Binding #SendRoot.((vm:SendDeskViewModel)DataContext).RemovePathCommand}"
                             CommandParameter="{Binding}"/>
                   </Grid>
@@ -33,9 +34,9 @@
         </Border>
         <Border Classes="card">
           <StackPanel Spacing="10">
-            <TextBlock Text="PostgreSQL local" FontWeight="SemiBold" FontSize="16"/>
+            <TextBlock Classes="step-title" Text="Copiar todos os bancos PostgreSQL agora"/>
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="O pg_dump e o psql são procurados no Windows e no Linux. O dump usa o host, a porta, o usuário e a senha da aba Configurações e envia todos os bancos de usuário."/>
+                       Text="Gera o dump de todos os bancos deste computador e envia. Usa o servidor, usuário e senha da aba Configurações. Se um banco falhar, os outros seguem."/>
             <Button Classes="primary" HorizontalAlignment="Left" Content="Gerar dump e enviar" Command="{Binding SendPostgresCommand}"/>
           </StackPanel>
         </Border>
@@ -45,15 +46,16 @@
     <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Spacing="14">
         <StackPanel Orientation="Horizontal" Spacing="8">
-          <TextBlock Text="Controle" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/>
+          <TextBlock Classes="step-title" Text="Situação dos envios" VerticalAlignment="Center"/>
           <Button Content="Atualizar" Command="{Binding RefreshCommand}"/>
         </StackPanel>
         <Border Classes="card">
           <StackPanel Spacing="8">
-            <TextBlock Classes="field-label" Text="Pasta backup"/>
+            <TextBlock Classes="field-label" Text="Pasta local dos envios"/>
             <TextBox Classes="mono" Text="{Binding BackupDirectory}" IsReadOnly="True"/>
-            <TextBlock Text="Pendente para enviar" FontWeight="SemiBold"/>
-            <Button Classes="primary" HorizontalAlignment="Left" Content="Enviar pendentes" Command="{Binding SendPendingCommand}"/>
+            <TextBlock Text="Aguardando envio" FontWeight="SemiBold"/>
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Arquivos que não chegaram ao Drive (por exemplo, sem internet). Tente de novo:"/>
+            <Button HorizontalAlignment="Left" Content="Tentar enviar de novo" Command="{Binding SendPendingCommand}" IsVisible="{Binding HasPending}"/>
             <TextBlock Classes="muted" Text="Nada pendente." IsVisible="{Binding !HasPending}"/>
             <ItemsControl ItemsSource="{Binding Pending}">
               <ItemsControl.ItemTemplate>
@@ -69,7 +71,7 @@
         </Border>
         <Border Classes="card">
           <StackPanel Spacing="8">
-            <TextBlock Text="Atualizado no Drive" FontWeight="SemiBold"/>
+            <TextBlock Text="Já está no Drive" FontWeight="SemiBold"/>
             <TextBlock Classes="muted" Text="Nenhum envio confirmado ainda." IsVisible="{Binding !HasUpdated}"/>
             <ItemsControl ItemsSource="{Binding Updated}">
               <ItemsControl.ItemTemplate>

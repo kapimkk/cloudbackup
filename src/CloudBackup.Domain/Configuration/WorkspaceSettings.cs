@@ -29,6 +29,9 @@ public sealed class WorkspaceSettings
     /// <summary>Senha do PostgreSQL desta máquina. Fica no config.json e não entra no log.</summary>
     public string PostgresPassword { get; set; } = string.Empty;
 
+    /// <summary>No Windows, grava as senhas cifradas para este usuário (DPAPI).</summary>
+    public bool ProtectPasswords { get; set; } = true;
+
     /// <summary>Completa textos vazios e a porta padrão.</summary>
     public void Normalize()
     {

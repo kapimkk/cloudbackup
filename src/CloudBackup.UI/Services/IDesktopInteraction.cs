@@ -19,4 +19,15 @@ public interface IDesktopInteraction
 
     /// <summary>Abre a pasta no Explorer ou no gerenciador do Linux.</summary>
     void OpenFolder(string path);
+
+    /// <summary>Escolhe uma única pasta. Nulo se cancelado.</summary>
+    Task<string?> PickFolderAsync(string title);
+
+    /// <summary>Fecha a janela principal (passa pelo aviso de alterações não salvas).</summary>
+    void CloseMainWindow();
+
+    /// <summary>
+    /// Mostra uma pergunta com botões e devolve o índice escolhido, ou -1 se a janela for fechada.
+    /// </summary>
+    Task<int> ChooseAsync(string title, string message, IReadOnlyList<string> buttons);
 }

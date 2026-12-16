@@ -7,7 +7,7 @@ param(
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $SumsPath = Join-Path $Root "SHA256SUMS.txt"
-$Executable = Join-Path $Root "CloudBackup.UI.exe"
+$Executable = Join-Path $Root "CloudBackup.exe"
 $Certificate = Join-Path $Root "security\CloudBackupTrustedCert.cer"
 
 if (-not (Test-Path -LiteralPath $SumsPath)) {
@@ -15,7 +15,7 @@ if (-not (Test-Path -LiteralPath $SumsPath)) {
 }
 
 if (-not (Test-Path -LiteralPath $Executable)) {
-    throw "CloudBackup.UI.exe não está nesta pasta."
+    throw "CloudBackup.exe não está nesta pasta."
 }
 
 $checkedExe = $false
@@ -41,13 +41,13 @@ foreach ($line in Get-Content -LiteralPath $SumsPath) {
         throw "Hash diferente para '$relative'. O arquivo foi alterado e não será liberado."
     }
 
-    if ($relative -eq "CloudBackup.UI.exe") {
+    if ($relative -eq "CloudBackup.exe") {
         $checkedExe = $true
     }
 }
 
 if (-not $checkedExe) {
-    throw "SHA256SUMS.txt não contém CloudBackup.UI.exe."
+    throw "SHA256SUMS.txt não contém CloudBackup.exe."
 }
 
 Write-Host "SHA-256 conferido. Os arquivos listados batem com SHA256SUMS.txt."

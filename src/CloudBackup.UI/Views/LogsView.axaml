@@ -8,8 +8,8 @@
       <TextBlock Classes="muted" Text="{Binding DailyLogFilePath, StringFormat='Diário: {0}'}" TextWrapping="Wrap"/>
       <TextBlock Classes="muted" Text="{Binding StableLogFilePath, StringFormat='Estável: {0}'}" TextWrapping="Wrap"/>
       <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button Content="Atualizar log" Command="{Binding RefreshLogsCommand}" ToolTip.Tip="Refresh Logs"/>
-        <Button Content="Abrir pasta portátil" Command="{Binding OpenPortableFolderCommand}" ToolTip.Tip="Open Portable Root Folder"/>
+        <Button Content="Atualizar" Command="{Binding RefreshLogsCommand}"/>
+        <Button Content="Abrir pasta do aplicativo" Command="{Binding OpenPortableFolderCommand}"/>
       </StackPanel>
     </StackPanel>
 
@@ -21,12 +21,12 @@
              AcceptsReturn="True"
              TextWrapping="NoWrap"/>
 
-    <Border Grid.Row="2" Classes="card" Margin="0,12,0,0" MaxHeight="220">
+    <Expander Grid.Row="2" Margin="0,12,0,0" Header="Avançado: modelos de comando de banco (db_commands.json)" HorizontalAlignment="Stretch">
+    <Border Classes="card" MaxHeight="220">
       <DockPanel>
         <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
-          <TextBlock FontWeight="SemiBold" Text="Modelos de banco"/>
           <TextBlock Classes="muted" Text="{Binding Catalog.CatalogFilePath}" TextWrapping="Wrap"/>
-          <Button Content="Recarregar modelos" Command="{Binding ReloadTemplatesCommand}" HorizontalAlignment="Left" ToolTip.Tip="Reload DB Templates"/>
+          <Button Content="Recarregar modelos" Command="{Binding ReloadTemplatesCommand}" HorizontalAlignment="Left" ToolTip.Tip="Relê o db_commands.json depois de editá-lo à mão."/>
           <TextBlock Classes="muted" Text="{Binding Catalog.Error}" TextWrapping="Wrap" IsVisible="{Binding Catalog.HasError}"/>
         </StackPanel>
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
@@ -44,5 +44,6 @@
         </ScrollViewer>
       </DockPanel>
     </Border>
+    </Expander>
   </Grid>
 </UserControl>

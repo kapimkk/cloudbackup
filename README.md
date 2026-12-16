@@ -59,7 +59,7 @@ As portas ficam no Domain: configuração, log, orquestração, estratégia de b
 
 ## Como executar
 
-A compilação gera `src/CloudBackup.UI/bin/<Debug|Release>/net8.0/CloudBackup.UI.exe` no Windows. Em `dotnet run` e nessa pasta de build, os JSON e os logs nascem ao lado do executável. Na pasta publicada, as bibliotecas nativas ficam ao lado de `CloudBackup.UI.exe`. Nada é descompactado em uma pasta temporária na inicialização.
+A compilação gera `src/CloudBackup.UI/bin/<Debug|Release>/net8.0/CloudBackup.UI.exe` no Windows. Em `dotnet run` e nessa pasta de build, os JSON e os logs nascem ao lado do executável. Na pasta publicada, as bibliotecas nativas ficam ao lado de `CloudBackup.exe`. Nada é descompactado em uma pasta temporária na inicialização.
 
 ### Interface
 
@@ -67,23 +67,34 @@ A compilação gera `src/CloudBackup.UI/bin/<Debug|Release>/net8.0/CloudBackup.U
 dotnet run --project src/CloudBackup.UI
 ```
 
-Ou dê um duplo clique em `CloudBackup.UI.exe`.
+Ou dê um duplo clique em `CloudBackup.exe`.
 
-O duplo clique abre só a janela, na aba **Envio**. A barra superior mostra o estado e o botão **Executar backups habilitados agora**, que grava as tarefas da tela e roda o mesmo fluxo do `--run` sem travar a janela. A barra de progresso fica indeterminada enquanto a execução anda, e a última linha do log aparece no status.
+O duplo clique abre a janela na tela **Início**, que mostra os três passos para deixar o backup automático, cada um com o estado atual e um botão **Abrir**, o resultado do último backup e o botão **Fazer backup agora**. Esse botão também fica no topo das outras abas: grava as tarefas da tela e roda o mesmo fluxo do `--run` sem travar a janela. Avisos de sucesso e erro aparecem no topo e podem ser fechados no **✕**.
 
-- **Envio:** escolhe pastas ou arquivos no Windows ou no Linux e envia ao Drive. **Gerar dump e enviar** localiza `pg_dump` e `psql`, gera o dump do PostgreSQL local (host, porta, usuário e senha da aba Configurações) e envia os bancos de usuário. Um banco que falha fica avisado, com o nome e o motivo, e os outros seguem. A pasta `backup` nasce na raiz do executável: `backup/pendentes` guarda o que ainda não foi, `backup/enviados` guarda o que já saiu, e `backup/ledger.json` separa as listas **Pendente para enviar** e **Atualizado no Drive**. Uma seleção de arquivos que não mudou não é enviada de novo.
-- **Configurações:** pasta do aplicativo, conta Google, ID da pasta do Drive, caminhos de `pg_dump`, `psql`, `mysqldump` e `mysql`, e o PostgreSQL local. Projeto, e-mail, ID da chave e chave privada são preenchidos na tela; ao salvar, o aplicativo grava `credentials/chaves.json`. A origem desses quatro campos está em `docs/chaves-json.md`. **Detectar no sistema** procura os programas nas pastas padrão do Windows (`Program Files\PostgreSQL\{versão}\bin` e instalações MySQL) e do Linux (`/usr/lib/postgresql/{versão}/bin`, `/usr/bin` e equivalentes). Salvar grava o `config.json`, aplica host, porta, usuário e senha nas tarefas PostgreSQL e atualiza o programa usado nos comandos.
-- **Tarefas:** lista com tipo, interruptor e **Executar**. O formulário troca entre arquivos e banco. Pastas e arquivos entram pelo seletor do sistema. O banco usa os motores de `db_commands.json`, lista os bancos do servidor e aceita vários de uma vez, ou todos os que existirem na hora do backup. A prévia do comando mascara a senha. **Salvar tarefas** grava só essa seção. Se o comando ainda for só `pg_dump` ou `psql`, a execução troca pelo caminho encontrado no sistema.
-- **Google Drive:** quarto item da coluna esquerda. Conta de serviço ou OAuth. **Escolher JSON** copia o arquivo para `credentials/` e guarda o caminho relativo. Um link de pasta do Drive, inclusive `/drive/u/0/folders/`, é reduzido ao ID. **Testar conexão** e **Autorizar OAuth no navegador** gravam o formulário antes de falar com o Google. O aviso aparece uma vez, na barra de cima. O passo a passo, a chave bloqueada pela organização e o erro `org_internal` estão em `docs/conta-google.md`.
-- **Agendamento:** mostra o agendador do sistema. Se a pasta foi movida, o aviso **Atualizar caminho no agendador** regrava a tarefa. **Configurar no agendador do sistema** salva a preferência e registra. **Remover agendamento automático** tira só a tarefa do sistema.
-- **Registros:** log do dia, com rolagem para o fim, **Atualizar log**, **Abrir pasta portátil** e **Recarregar modelos** para um `db_commands.json` editado à mão.
+A barra lateral segue a ordem de configuração:
+
+- **Início:** resumo, passos pendentes e último resultado lido de `logs/backup.log`.
+- **1. Google Drive:** único lugar da conta Google. **Minha conta Google** (OAuth, recomendado para Gmail comum) ou **Conta de serviço** (Google Workspace). Na conta de serviço dá para escolher o JSON baixado ou marcar *Não tenho o arquivo* e colar e-mail e chave privada; o aplicativo grava `credentials/chaves.json` e tira o projeto do e-mail se o campo ficar vazio. Um link de pasta do Drive é reduzido ao ID. **Autorizar no navegador** e **Testar conexão** gravam o formulário antes de falar com o Google, e o topo da aba mostra se falta credencial, pasta ou autorização. O passo a passo está em `docs/conta-google.md`.
+- **2. Backups:** lista com tipo, interruptor **ligado/desligado** e **Rodar**. O formulário troca entre arquivos e banco. O banco usa os motores de `db_commands.json`, busca os bancos do servidor e aceita vários de uma vez, ou todos os que existirem na hora do backup. Argumentos extras, prévia do comando e o identificador para `--job` ficam recolhidos em seções *Avançado*. **Quantas cópias manter no Drive** aceita 0 para manter todas.
+- **3. Agendamento:** **Rodar automaticamente**, frequência e horário. **Ativar agendamento** salva e registra no Agendador de Tarefas (ou crontab); **Desativar agendamento** tira só a tarefa do sistema. Se a pasta foi movida, o aviso **Atualizar caminho no agendador** regrava a tarefa.
+- **Envio rápido:** envio único de pastas ou arquivos, sem criar backup fixo, e **Copiar todos os bancos PostgreSQL agora**. A pasta `backup` nasce na raiz do executável: `backup/pendentes` guarda o que ainda não foi, `backup/enviados` o que já saiu, e `backup/ledger.json` separa **Aguardando envio** e **Já está no Drive**. Uma seleção que não mudou não é enviada de novo.
+- **Restaurar:** **Buscar backups no Drive** lista os arquivos da pasta de destino (data e tamanho, com filtro por nome). **Baixar backup escolhido** salva em `restaurados/` (ou outra pasta) e, se for `.zip`, descompacta numa subpasta. Entradas de ZIP que tentam sair da pasta são recusadas.
+- **Limpeza de logs:** regras por pasta (Windows ou Linux), cada uma com formatos marcados (`.log`, rotacionados `*.log.*`, `.txt`, `.gz`...) ou digitados, idade mínima em dias, subpastas e remoção de pastas vazias. **Simular** lista o que sairia sem apagar; **Limpar agora** pede confirmação. **Ativar limpeza automática** grava e registra uma tarefa própria (`\CloudBackupPortable\LogCleanup` no Windows, linha marcada `# CloudBackupPortable_LogCleanupTask` no crontab) que executa `--clean-logs`. Raízes de disco, pastas do sistema, a pasta do usuário e o padrão "todos os arquivos" são recusados, e links simbólicos não são seguidos.
+- **Pastas encontradas e permissões na limpeza:** a aba lista as pastas de log que existem no computador (logs do CloudBackup, PostgreSQL por versão e pelo registro do Windows, IIS, Tomcat, XAMPP, temporários; no Linux `/var/log/postgresql`, nginx, Apache, MySQL, Docker...). **Criar regra** preenche pasta e formatos e já simula. **Salvar e agendar** grava e cria a tarefa no mesmo clique; **Salvar** mantém o agendador igual ao que foi gravado. Pastas sem leitura aparecem como *SEM PERMISSÃO* em vez de serem puladas em silêncio, e o app explica o que fazer: no Windows, **Reabrir como administrador** (a tarefa registrada assim roda com `HighestAvailable`); no Linux, `setfacl` para o seu usuário ou `sudo ./CloudBackup` (a tarefa vai para o crontab do root). Cada arquivo só é apagado se ainda for antigo no momento da exclusão, perde o atributo somente leitura e depois é conferido no disco.
+- **Garantias do backup:** um item escolhido diretamente que não existe ou não pode ser lido interrompe o backup (não some do ZIP). Arquivos em uso dentro de pastas ficam de fora com aviso e são listados em `_CLOUDBACKUP_NAO_INCLUIDOS.txt` dentro do ZIP. O ZIP é reaberto e conferido antes do envio. Cada upload compara tamanho e MD5 com o Drive e, se não conferir, a cópia ruim é removida e o envio é repetido; a cópia local só é apagada depois disso. A retenção só apaga arquivos marcados com o id da tarefa ou com o prefixo exato do nome (a tarefa `db` não toca em `mydb_...`). O Envio rápido confere no Drive antes de dizer que uma seleção já está enviada. A restauração confere tamanho e MD5 do download.
+- **Configurações:** PostgreSQL deste computador (host, porta, usuário, senha) e caminhos de `pg_dump`, `psql`, `mysqldump` e `mysql`, com **Procurar automaticamente**. Salvar aplica o PostgreSQL às tarefas sem descartar edições ainda não salvas na aba Backups. As pastas do aplicativo ficam recolhidas no fim, com **Abrir pasta do aplicativo**.
+  Também ficam aqui os **avisos** (notificação do sistema quando um backup ou limpeza automática falha, e opcionalmente no sucesso; toast no Windows, `notify-send` no Linux), a opção de **guardar as senhas cifradas** (DPAPI do usuário no Windows, prefixo `dpapi:` no `config.json`; em outro computador a senha volta vazia e deve ser digitada de novo) e, em *Avançado*, o editor dos **modelos de comando** do `db_commands.json`.
+- Fechar a janela com alterações não salvas (Google Drive, Backups, Agendamento, Limpeza de logs, Configurações ou modelos) pergunta se deve **Salvar e sair**, **Sair sem salvar** ou **Voltar**.
+- Na aba Google Drive, *Não tenho o arquivo* também vale para o OAuth: colar Client ID e Client secret grava `credentials/client_secret.json`. Nenhum arquivo de configuração precisa ser editado à mão.
+- **Registros:** log do dia, **Atualizar**, **Abrir pasta do aplicativo** e, recolhidos, os modelos de `db_commands.json` com **Recarregar modelos**.
 
 ### Linha de comando
 
 ```powershell
-CloudBackup.UI.exe --help
-CloudBackup.UI.exe --run
-CloudBackup.UI.exe --run --job 00000000-0000-0000-0000-000000000001
+CloudBackup.exe --help
+CloudBackup.exe --run
+CloudBackup.exe --run --job 00000000-0000-0000-0000-000000000001
+CloudBackup.exe --clean-logs
 ```
 
 | Situação | Código |
@@ -101,7 +112,7 @@ O projeto da interface é `WinExe`. No duplo clique não fica um console atrás 
 
 No `--run`, o processo anexa o console do programa que o chamou (`AttachConsole`). Se não houver console, abre um. No Linux não existe esse subsistema: o terminal já recebe a saída.
 
-`dotnet run` ainda mostra um console, porque quem está na frente é o host do SDK, que é um programa de console. Isso não acontece com o `CloudBackup.UI.exe` publicado ou compilado.
+`dotnet run` ainda mostra um console, porque quem está na frente é o host do SDK, que é um programa de console. Isso não acontece com o `CloudBackup.exe` publicado ou compilado.
 
 Foi verificado no executável Release: `--help` e `--run` escreveram no console do PowerShell, `--run` saiu com código 0 e `--run --job nao-existe` saiu com código 1.
 
@@ -124,7 +135,7 @@ Nada é gravado em AppData, ProgramData ou `/etc`.
 
 A publicação autocontida junta o código gerenciado num executável e deixa as bibliotecas nativas na mesma pasta. A extração dessas bibliotecas para `%TEMP%` fica desligada, e o arquivo único não é compactado.
 
-O comando suportado é `.\publish-portable.ps1` (ou `./publish-portable.sh`). Ele publica `win-x64` e `linux-x64` sem extração nativa e sem compactar o arquivo único.
+O comando suportado é `.\publish-portable.ps1` (ou `./publish-portable.sh`). Ele publica `win-x64` e `linux-x64` sem extração nativa e sem compactar o arquivo único. Republicar mantém `config.json`, `db_commands.json`, `credentials/`, `tokens/`, `backup/`, `logs/`, `staging/` e `client_secret*.json` que já estavam na pasta, e esses arquivos ficam fora do `SHA256SUMS.txt`.
 
 ## config.json
 
@@ -198,7 +209,7 @@ Na tela do Google Drive, **Testar conexão** confere a credencial e a pasta de d
 
 ## Agendamento no sistema
 
-O botão de configurar usa o executável atual. Se o processo é o `CloudBackup.UI.exe` (ou o binário no Linux), a tarefa chama esse arquivo com `--run`. Se a aplicação está em `dotnet run`, a tarefa chama `dotnet` com a DLL e `--run`. Caminhos com espaço ficam entre aspas.
+O botão de configurar usa o executável atual. Se o processo é o `CloudBackup.exe` (ou o binário no Linux), a tarefa chama esse arquivo com `--run`. Se a aplicação está em `dotnet run`, a tarefa chama `dotnet` com a DLL e `--run`. Caminhos com espaço ficam entre aspas.
 
 A pasta de trabalho da tarefa é a pasta do executável. A aplicação lê `config.json` nessa mesma raiz portátil, então o backup não depende da pasta em que o sistema iniciou o processo.
 
@@ -212,7 +223,7 @@ Diário vira `mm HH * * *`. Semanal vira `mm HH * *` seguido dos dias, com domin
 
 ## Pasta portátil publicada
 
-Os scripts na raiz geram as duas pastas autocontidas. No Windows o script também assina `CloudBackup.UI.exe`, grava `SHA256SUMS.txt` e deixa `trust-this-pc.bat` para conferir o arquivo e confiar no certificado neste usuário:
+Os scripts na raiz geram as duas pastas autocontidas. No Windows o script também assina `CloudBackup.exe`, grava `SHA256SUMS.txt` e deixa `trust-this-pc.bat` para conferir o arquivo e confiar no certificado neste usuário:
 
 ```powershell
 .\publish-portable.ps1

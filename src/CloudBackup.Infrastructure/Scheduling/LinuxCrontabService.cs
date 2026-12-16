@@ -10,13 +10,15 @@ namespace CloudBackup.Infrastructure.Scheduling;
 /// <summary>
 /// Mantém uma única linha no crontab do usuário e preserva as demais.
 /// </summary>
-public sealed class LinuxCrontabService(IProcessRunner processRunner, PortablePaths paths, ILoggerService logger) : ITaskSchedulerService
+public sealed class LinuxCrontabService(IProcessRunner processRunner, PortablePaths paths, ILoggerService logger, ScheduleProfile? profile = null) : ITaskSchedulerService
 {
+    private readonly ScheduleProfile _profile = profile ?? ScheduleProfile.Backup;
+
     /// <inheritdoc />
     public async Task<ScheduleStatusInfo> GetStatusAsync(CancellationToken cancellationToken = default)
     {
         var lines = await ReadAsync(cancellationToken).ConfigureAwait(false);
-        var managed = CrontabDocument.FindManaged(lines);
+        var managed = CrontabDocument.FindManaged(lines, _profile.CronMarker);
         if (managed is null)
         {
             return ScheduleStatusInfo.NotRegistered(
@@ -25,7 +27,7 @@ public sealed class LinuxCrontabService(IProcessRunner processRunner, PortablePa
         }
 
         var executable = CrontabDocument.ReadExecutable(managed);
-        var launch = PortableLaunchCommand.Resolve();
+        var launch = PortableLaunchCommand.Resolve(_profile.LaunchArgument);
         var mismatch = !string.IsNullOrWhiteSpace(executable)
             && !launch.Matches(executable, CrontabDocument.ReadArguments(managed));
         var disabled = managed.TrimStart().StartsWith('#');
@@ -48,18 +50,19 @@ public sealed class LinuxCrontabService(IProcessRunner processRunner, PortablePa
             throw new BackupExecutionException(string.Join(Environment.NewLine, errors));
 
         Directory.CreateDirectory(paths.LogsDirectory);
-        var launch = PortableLaunchCommand.Resolve();
+        var launch = PortableLaunchCommand.Resolve(_profile.LaunchArgument);
         var line = CrontabDocument.BuildLine(
             ScheduleExpression.ToCron(settings),
             launch,
-            Path.Combine(paths.LogsDirectory, "cron-bootstrap.log"));
+            Path.Combine(paths.LogsDirectory, "cron-bootstrap.log"),
+            _profile.CronMarker);
         if (!settings.Enabled)
             line = "# " + line;
 
-        var updated = CrontabDocument.Upsert(await ReadAsync(cancellationToken).ConfigureAwait(false), line);
+        var updated = CrontabDocument.Upsert(await ReadAsync(cancellationToken).ConfigureAwait(false), line, _profile.CronMarker);
         await WriteAsync(updated, cancellationToken).ConfigureAwait(false);
         await logger.LogInformationAsync(
-                "Crontab atualizado para executar " + launch.FileName + " --run.",
+                "Crontab atualizado para executar " + launch.FileName + " " + _profile.LaunchArgument + ".",
                 cancellationToken)
             .ConfigureAwait(false);
     }
@@ -67,7 +70,7 @@ public sealed class LinuxCrontabService(IProcessRunner processRunner, PortablePa
     /// <inheritdoc />
     public async Task UnregisterScheduleAsync(CancellationToken cancellationToken = default)
     {
-        var updated = CrontabDocument.Remove(await ReadAsync(cancellationToken).ConfigureAwait(false));
+        var updated = CrontabDocument.Remove(await ReadAsync(cancellationToken).ConfigureAwait(false), _profile.CronMarker);
         await WriteAsync(updated, cancellationToken).ConfigureAwait(false);
         await logger.LogInformationAsync("Linha do CloudBackup removida do crontab.", cancellationToken).ConfigureAwait(false);
     }
@@ -90,7 +93,7 @@ public sealed class LinuxCrontabService(IProcessRunner processRunner, PortablePa
     private async Task WriteAsync(IReadOnlyList<string> lines, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(paths.TempDirectory);
-        var file = Path.Combine(paths.TempDirectory, "crontab-cloudbackup.txt");
+        var file = Path.Combine(paths.TempDirectory, "crontab-cloudbackup-" + Guid.NewGuid().ToString("N") + ".txt");
         await File.WriteAllTextAsync(file, CrontabDocument.ToFileContent(lines), cancellationToken).ConfigureAwait(false);
         try
         {
@@ -103,6 +106,9 @@ public sealed class LinuxCrontabService(IProcessRunner processRunner, PortablePa
 
             if (result.TimedOut)
                 throw new BackupExecutionException("O crontab não respondeu a tempo ao gravar o agendamento.");
+
+            if (result.ExitCode != 0 && CrontabDocument.IsNotAllowed(result.StandardError + result.StandardOutput))
+                throw new BackupExecutionException(CrontabDocument.NotAllowedMessage);
 
             if (result.ExitCode != 0)
             {

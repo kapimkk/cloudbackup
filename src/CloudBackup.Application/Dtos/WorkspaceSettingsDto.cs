@@ -26,4 +26,7 @@ public sealed class WorkspaceSettingsDto
 
     /// <summary>Senha local.</summary>
     public string PostgresPassword { get; set; } = string.Empty;
+
+    /// <summary>No Windows, grava as senhas cifradas para este usuário.</summary>
+    public bool ProtectPasswords { get; set; } = true;
 }
