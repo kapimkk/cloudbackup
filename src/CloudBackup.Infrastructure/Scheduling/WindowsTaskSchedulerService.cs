@@ -193,6 +193,33 @@ public sealed class WindowsTaskSchedulerService(IProcessRunner processRunner, Po
         await logger.LogInformationAsync("Agendamento de " + _profile.Title + " do Windows removido.", cancellationToken).ConfigureAwait(false);
     }
 
+    /// <inheritdoc />
+    public async Task RunNowAsync(CancellationToken cancellationToken = default)
+    {
+        var result = await RunSchtasksAsync(["/Run", "/TN", _profile.WindowsTaskName], Encoding.Default, cancellationToken)
+            .ConfigureAwait(false);
+        EnsureResponded(result, "executar");
+        if (IsAccessDenied(result))
+            throw AccessDenied();
+
+        if (result.ExitCode == 0)
+            return;
+
+        var text = result.StandardError + "\n" + result.StandardOutput;
+        if (text.Contains("desabilitad", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("desativad", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("disabled", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new BackupExecutionException(
+                "A tarefa está desativada no Agendador do Windows, por isso o Executar não faz nada. Clique em Ativar agendamento para ligá-la.");
+        }
+
+        if (LooksMissing(result))
+            throw new BackupExecutionException("A tarefa não existe no Agendador do Windows. Clique em Ativar agendamento.");
+
+        throw new BackupExecutionException("O Agendador do Windows não iniciou a tarefa. " + FirstLine(result.StandardError, result.StandardOutput));
+    }
+
     private Task<ProcessResult> RunSchtasksAsync(
         IReadOnlyList<string> arguments,
         Encoding standardOutputEncoding,

@@ -44,6 +44,7 @@ internal static class AppHost
         var services = new ServiceCollection();
         services.AddSingleton(Startup);
         services.AddSingleton<PortablePaths>();
+        services.AddSingleton<IScheduledRunJournal, ScheduledRunJournal>();
         services.AddSingleton<FileLoggerService>();
 
         if (includeConsoleLogger)

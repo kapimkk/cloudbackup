@@ -20,13 +20,16 @@ public partial class SchedulerViewModel : ObservableObject, IUnsavedChanges
     private readonly ConfigSectionStore _store;
     private readonly ITaskSchedulerService _scheduler;
     private readonly UiActivity _activity;
+    private readonly IScheduledRunJournal? _journal;
+    private int _watchGeneration;
 
     /// <summary>Cria o módulo de agendamento.</summary>
-    public SchedulerViewModel(ConfigSectionStore store, ITaskSchedulerService scheduler, UiActivity activity)
+    public SchedulerViewModel(ConfigSectionStore store, ITaskSchedulerService scheduler, UiActivity activity, IScheduledRunJournal? journal = null)
     {
         _store = store;
         _scheduler = scheduler;
         _activity = activity;
+        _journal = journal;
         WeekDays =
         [
             new WeekDayOption(DayOfWeek.Sunday, "Domingo"),
@@ -103,6 +106,146 @@ public partial class SchedulerViewModel : ObservableObject, IUnsavedChanges
 
     /// <summary>Há aviso de energia para mostrar.</summary>
     public bool HasPowerWarning => PowerWarning.Length > 0;
+
+    /// <summary>Intervalo entre as leituras da última execução durante o teste. Menor nos testes.</summary>
+    public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>Quanto tempo esperar o Agendador iniciar o backup depois do pedido.</summary>
+    public TimeSpan StartTimeout { get; set; } = TimeSpan.FromSeconds(60);
+
+    /// <summary>Texto da última execução automática.</summary>
+    [ObservableProperty]
+    private string _lastRunText = "Nenhuma execução automática registrada nesta pasta ainda.";
+
+    /// <summary>A última execução automática falhou ou não terminou.</summary>
+    [ObservableProperty]
+    private bool _lastRunFailed;
+
+    /// <summary>A última execução automática terminou bem.</summary>
+    [ObservableProperty]
+    private bool _lastRunSucceeded;
+
+    /// <summary>Formata a última execução para a tela.</summary>
+    public static (string Text, bool? Succeeded) DescribeLastRun(ScheduledRunRecord? record, DateTimeOffset now)
+    {
+        if (record is null)
+            return ("Nenhuma execução automática registrada nesta pasta ainda.", null);
+
+        var culture = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+        var started = record.StartedAt.ToLocalTime().ToString("dd/MM/yyyy 'às' HH:mm", culture);
+        if (record.FinishedAt is null)
+        {
+            return now - record.StartedAt > TimeSpan.FromHours(12)
+                ? ("Última execução automática: começou em " + started + " e não terminou (o computador pode ter sido desligado ou o processo interrompido). Veja Registros.", false)
+                : ("Execução automática em andamento desde " + started + ".", null);
+        }
+
+        var finished = record.FinishedAt.Value.ToLocalTime().ToString("HH:mm", culture);
+        var detail = string.IsNullOrWhiteSpace(record.Message) ? string.Empty : " " + record.Message.Trim();
+        return record.Succeeded == true
+            ? ("Última execução automática: " + started + ", concluída às " + finished + "." + detail, true)
+            : ("Última execução automática: " + started + ", falhou às " + finished + "." + detail + " Veja Registros.", false);
+    }
+
+    private async Task<ScheduledRunRecord?> ReadLastRunAsync()
+    {
+        if (_journal is null)
+            return null;
+
+        var record = await _journal.ReadAsync();
+        var (text, succeeded) = DescribeLastRun(record, DateTimeOffset.Now);
+        LastRunText = text;
+        LastRunSucceeded = succeeded == true;
+        LastRunFailed = succeeded == false;
+        return record;
+    }
+
+    /// <summary>
+    /// Faz o mesmo que o botão Executar do Agendador do Windows e confere se o backup começou de verdade.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanTestRun))]
+    private async Task TestRunAsync()
+    {
+        var generation = ++_watchGeneration;
+        var asked = DateTimeOffset.Now.AddSeconds(-2);
+        try
+        {
+            _activity.IsRunning = true;
+            _activity.Info("Pedindo ao Agendador do Windows para rodar a tarefa agora...");
+            await _scheduler.RunNowAsync();
+
+            var deadline = DateTimeOffset.Now + StartTimeout;
+            ScheduledRunRecord? record = null;
+            while (DateTimeOffset.Now < deadline)
+            {
+                record = await ReadLastRunAsync();
+                if (record is not null && record.StartedAt >= asked)
+                    break;
+
+                record = null;
+                await Task.Delay(PollInterval);
+            }
+
+            if (record is null)
+            {
+                _activity.Error("O Agendador aceitou o pedido, mas o backup não começou em " + (int)StartTimeout.TotalSeconds
+                    + " s. Abra Registros e o Agendador de Tarefas (pasta CloudBackupPortable) para ver o motivo.");
+                return;
+            }
+
+            if (record.FinishedAt is not null)
+            {
+                ReportFinished(record);
+                return;
+            }
+
+            _activity.Success("O Agendador iniciou o backup. O resultado aparece aqui quando terminar; você pode continuar usando o programa.");
+        }
+        catch (OperationCanceledException)
+        {
+            _activity.Error("Teste do agendamento cancelado.");
+            return;
+        }
+        catch (Exception exception)
+        {
+            _activity.Error(exception.Message);
+            await RefreshStatusAsync();
+            return;
+        }
+        finally
+        {
+            _activity.IsRunning = false;
+        }
+
+        await WatchUntilFinishedAsync(generation, asked);
+    }
+
+    private async Task WatchUntilFinishedAsync(int generation, DateTimeOffset asked)
+    {
+        var deadline = DateTimeOffset.Now + TimeSpan.FromHours(6);
+        while (generation == _watchGeneration && DateTimeOffset.Now < deadline)
+        {
+            await Task.Delay(PollInterval);
+            var record = await ReadLastRunAsync();
+            if (record is null || record.StartedAt < asked || record.FinishedAt is null)
+                continue;
+
+            ReportFinished(record);
+            return;
+        }
+    }
+
+    private void ReportFinished(ScheduledRunRecord record)
+    {
+        if (record.Succeeded == true)
+            _activity.Success("Teste pelo Agendador concluído: " + record.Message);
+        else
+            _activity.Error("Teste pelo Agendador falhou: " + record.Message);
+    }
+
+    private bool CanTestRun() => CanEdit() && IsRegistered;
+
+    partial void OnIsRegisteredChanged(bool value) => TestRunCommand.NotifyCanExecuteChanged();
 
     /// <summary>Último reparo automático feito ao abrir o programa, ou vazio.</summary>
     [ObservableProperty]
@@ -260,6 +403,7 @@ public partial class SchedulerViewModel : ObservableObject, IUnsavedChanges
     {
         try
         {
+            await ReadLastRunAsync();
             var status = await _scheduler.GetStatusAsync();
             ApplyStatus(status);
             return status;
@@ -487,5 +631,6 @@ public partial class SchedulerViewModel : ObservableObject, IUnsavedChanges
         ConfigureCommand.NotifyCanExecuteChanged();
         UpdatePathCommand.NotifyCanExecuteChanged();
         RemoveCommand.NotifyCanExecuteChanged();
+        TestRunCommand.NotifyCanExecuteChanged();
     }
 }

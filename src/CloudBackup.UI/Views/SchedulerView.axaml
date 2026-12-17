@@ -16,6 +16,21 @@
                      IsVisible="{Binding HasRegisteredExecutable}"/>
         </StackPanel>
 
+        <Border Classes="banner success" IsVisible="{Binding LastRunSucceeded}">
+          <TextBlock TextWrapping="Wrap" Text="{Binding LastRunText}"/>
+        </Border>
+        <Border Classes="banner danger" IsVisible="{Binding LastRunFailed}">
+          <TextBlock TextWrapping="Wrap" Text="{Binding LastRunText}"/>
+        </Border>
+        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding LastRunText}">
+          <TextBlock.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+              <Binding Path="!LastRunSucceeded"/>
+              <Binding Path="!LastRunFailed"/>
+            </MultiBinding>
+          </TextBlock.IsVisible>
+        </TextBlock>
+
         <Border Classes="banner success" IsVisible="{Binding HasRepairMessage}">
           <TextBlock TextWrapping="Wrap" Text="{Binding RepairMessage}"/>
         </Border>
@@ -82,6 +97,10 @@
                   Content="Ativar agendamento"
                   Command="{Binding ConfigureCommand}"
                   ToolTip.Tip="Salva o horário e registra (ou atualiza) a tarefa no Agendador de Tarefas do Windows ou no crontab."/>
+          <Button Content="Testar pelo Agendador"
+                  Margin="0,0,8,8"
+                  Command="{Binding TestRunCommand}"
+                  ToolTip.Tip="Faz o mesmo que o Executar do Agendador de Tarefas e mostra se o backup começou e como terminou."/>
           <Button Content="Desativar agendamento"
                   Margin="0,0,8,8"
                   Command="{Binding RemoveCommand}"

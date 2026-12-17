@@ -2,6 +2,14 @@
 
 Cada push na `main` gera uma versão (número automático). Para escrever a nota de uma versão, crie a seção `## [X.Y.Z]` com o número que ela vai receber; sem seção, a nota lista os commits desde a versão anterior.
 
+## [1.4.4]
+
+Para saber, sem abrir o log, se o Agendador rodou o backup.
+
+- Causa confirmada do *Executar* do Agendador de Tarefas que "não fazia nada": a tarefa estava **desativada** (gravada assim pelo botão antigo, corrigido na 1.4.3). O Windows recusa rodar uma tarefa desativada e nada chega ao programa, então não havia log nem envio. Ao abrir a 1.4.3 ou mais nova, a tarefa é ligada sozinha.
+- **Última execução automática** na tela de Agendamento: quando começou, quando terminou e o resultado (verde, vermelho ou em andamento). Fica em `logs/ultima-execucao-automatica.json`. Uma execução sem nenhum backup ligado aparece em vermelho, porque nada foi enviado.
+- Botão **Testar pelo Agendador**: faz o mesmo que o *Executar* do Agendador do Windows e confere se o backup começou de verdade. Se a tarefa estiver desativada ou não existir, diz isso e como resolver; depois mostra o resultado quando o backup termina.
+
 ## [1.4.3]
 
 Correção do backup agendado que não rodava (ex.: notebook com backup às 3h).

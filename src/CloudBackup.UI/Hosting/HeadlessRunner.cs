@@ -44,6 +44,7 @@ internal static class HeadlessRunner
             cancelHandler = null;
         }
 
+        IScheduledRunJournal? journalStarted = null;
         try
         {
             var logger = AppHost.Services.GetRequiredService<ILoggerService>();
@@ -60,9 +61,18 @@ internal static class HeadlessRunner
                     "Aplicação iniciada. Modo: linha de comando (" + scope + ").",
                     cancellation.Token);
 
+                var journal = AppHost.Services.GetRequiredService<IScheduledRunJournal>();
+                await journal.StartAsync(CancellationToken.None);
+                journalStarted = journal;
                 await NetworkReadiness.WaitAsync(logger, TimeSpan.FromMinutes(3), TimeSpan.FromSeconds(10), cancellationToken: cancellation.Token);
                 var orchestrator = AppHost.Services.GetRequiredService<IBackupOrchestrator>();
                 var result = await orchestrator.RunAsync(request.JobId, cancellation.Token);
+                var nothingRan = result.JobsConsidered == 0 && result.Artifacts.Count == 0;
+                // Sem backup ligado nada vai para o Drive: a tela mostra em vermelho para não parecer que deu certo.
+                await journal.FinishAsync(
+                    result.Succeeded && !nothingRan,
+                    nothingRan ? "Nenhum backup ligado em 2. Backups: nada foi enviado ao Drive." : result.Message,
+                    CancellationToken.None);
                 await logger.LogInformationAsync("Log do dia: " + logger.DailyLogFilePath, cancellation.Token);
                 var noJobs = result.JobsConsidered == 0 && result.Artifacts.Count == 0;
                 if (!noJobs)
@@ -79,10 +89,14 @@ internal static class HeadlessRunner
             catch (OperationCanceledException)
             {
                 await TryLogAsync(logger, warning: true, "Execução cancelada.");
+                if (journalStarted is not null)
+                    await journalStarted.FinishAsync(false, "Execução cancelada.", CancellationToken.None);
                 return 1;
             }
             catch (Exception exception)
             {
+                if (journalStarted is not null)
+                    await journalStarted.FinishAsync(false, exception.Message, CancellationToken.None);
                 await TryLogAsync(logger, warning: false, "Falha na execução headless.", exception);
                 TryWriteError(exception.Message);
                 await NotifyAsync(false, "CloudBackup falhou", exception.Message, CancellationToken.None);

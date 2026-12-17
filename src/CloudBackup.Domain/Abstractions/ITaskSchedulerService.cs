@@ -16,4 +16,12 @@ public interface ITaskSchedulerService
 
     /// <summary>Remove só o agendamento desta aplicação.</summary>
     Task UnregisterScheduleAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Pede ao agendador do sistema para rodar a tarefa agora, como o botão Executar do Agendador do Windows.
+    /// Sistemas sem esse recurso recusam com uma mensagem.
+    /// </summary>
+    Task RunNowAsync(CancellationToken cancellationToken = default) =>
+        Task.FromException(new Exceptions.BackupExecutionException(
+            "Este sistema não permite iniciar o agendamento pela tela. Use Fazer backup agora."));
 }

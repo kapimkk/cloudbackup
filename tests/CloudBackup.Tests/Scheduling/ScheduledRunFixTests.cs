@@ -193,13 +193,97 @@ public sealed class ScheduledRunFixTests : TempWorkspace
         Assert.Equal("PoliPB", named.GoogleDrive.Upload.FolderName);
     }
 
-    private static async Task<(SchedulerViewModel ViewModel, MemoryConfiguration Store, FakeScheduler Scheduler)> CreateAsync(bool enabled, ScheduleStatusInfo status)
+    [Fact]
+    public async Task Run_on_a_disabled_task_explains_why_nothing_happens()
+    {
+        var runner = new ScriptedProcessRunner
+        {
+            Handle = _ => ProcessResult.Completed(1, string.Empty, "ERRO: a tarefa agendada \"\\CloudBackupPortable\\AutoBackup\" não pôde ser executada porque está desabilitada.")
+        };
+        var service = new WindowsTaskSchedulerService(runner, Paths, new RecordingLogger(), elevated: false);
+
+        var error = await Assert.ThrowsAsync<CloudBackup.Domain.Exceptions.BackupExecutionException>(() => service.RunNowAsync());
+
+        Assert.Contains("desativada", error.Message, StringComparison.Ordinal);
+        Assert.Equal(["/Run", "/TN", WindowsTaskSchedulerService.TaskName], Assert.Single(runner.Calls).ArgumentList);
+
+        runner.Handle = _ => ProcessResult.Completed(0, "ÊXITO", string.Empty);
+        await service.RunNowAsync();
+    }
+
+    [Fact]
+    public async Task Journal_keeps_start_and_end_of_the_last_automatic_run()
+    {
+        var journal = new ScheduledRunJournal(Paths);
+        Assert.Null(await journal.ReadAsync());
+
+        await journal.StartAsync();
+        var running = await journal.ReadAsync();
+        Assert.NotNull(running);
+        Assert.Null(running.FinishedAt);
+
+        await journal.FinishAsync(true, "1 backup enviado.");
+        var done = await journal.ReadAsync();
+        Assert.NotNull(done);
+        Assert.Equal(running.StartedAt, done.StartedAt);
+        Assert.True(done.Succeeded);
+        Assert.True(File.Exists(Path.Combine(Paths.LogsDirectory, ScheduledRunJournal.FileName)));
+
+        var now = DateTimeOffset.Now;
+        Assert.Contains("concluída", SchedulerViewModel.DescribeLastRun(done, now).Text, StringComparison.Ordinal);
+        Assert.Equal(false, SchedulerViewModel.DescribeLastRun(new ScheduledRunRecord(now.AddHours(-13), null, null, ""), now).Succeeded);
+        Assert.Null(SchedulerViewModel.DescribeLastRun(new ScheduledRunRecord(now.AddMinutes(-1), null, null, ""), now).Succeeded);
+        Assert.Contains("falhou", SchedulerViewModel.DescribeLastRun(new ScheduledRunRecord(now, now, false, "Sem internet."), now).Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Test_button_confirms_the_scheduler_really_ran_the_backup()
+    {
+        var journal = new ScheduledRunJournal(Paths);
+        var activity = new UiActivity();
+        var (viewModel, _, scheduler) = await CreateAsync(enabled: true, Status.Registered(enabled: true, outdated: false), journal, activity);
+        scheduler.OnRun = async () =>
+        {
+            await journal.StartAsync();
+            await journal.FinishAsync(true, "Sucesso: 1. Falha: 0.");
+        };
+
+        await viewModel.TestRunCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, scheduler.Runs);
+        Assert.False(activity.IsError, activity.Message);
+        Assert.Contains("concluído", activity.Message, StringComparison.Ordinal);
+        Assert.True(viewModel.LastRunSucceeded);
+    }
+
+    [Fact]
+    public async Task Test_button_reports_a_disabled_task_and_a_backup_that_never_started()
+    {
+        var activity = new UiActivity();
+        var (viewModel, _, scheduler) = await CreateAsync(enabled: true, Status.Registered(enabled: true, outdated: false), new ScheduledRunJournal(Paths), activity);
+        viewModel.StartTimeout = TimeSpan.FromMilliseconds(50);
+
+        await viewModel.TestRunCommand.ExecuteAsync(null);
+        Assert.True(activity.IsError);
+        Assert.Contains("não começou", activity.Message, StringComparison.Ordinal);
+
+        scheduler.OnRun = () => throw new CloudBackup.Domain.Exceptions.BackupExecutionException("A tarefa está desativada no Agendador do Windows.");
+        await viewModel.TestRunCommand.ExecuteAsync(null);
+        Assert.True(activity.IsError);
+        Assert.Contains("desativada", activity.Message, StringComparison.Ordinal);
+    }
+
+    private static async Task<(SchedulerViewModel ViewModel, MemoryConfiguration Store, FakeScheduler Scheduler)> CreateAsync(
+        bool enabled, ScheduleStatusInfo status, IScheduledRunJournal? journal = null, UiActivity? activity = null)
     {
         var store = new MemoryConfiguration();
         store.Config.Schedule.Enabled = enabled;
         store.Config.Schedule.TimeOfDay = "03:00";
         var scheduler = new FakeScheduler { Next = status };
-        var viewModel = new SchedulerViewModel(new ConfigSectionStore(store, store), scheduler, new UiActivity());
+        var viewModel = new SchedulerViewModel(new ConfigSectionStore(store, store), scheduler, activity ?? new UiActivity(), journal)
+        {
+            PollInterval = TimeSpan.FromMilliseconds(5)
+        };
         await viewModel.LoadAsync();
         return (viewModel, store, scheduler);
     }
@@ -226,6 +310,16 @@ public sealed class ScheduledRunFixTests : TempWorkspace
         public List<ScheduleSettings> Registered { get; } = [];
 
         public int Removed { get; private set; }
+
+        public Func<Task>? OnRun { get; set; }
+
+        public int Runs { get; private set; }
+
+        public Task RunNowAsync(CancellationToken cancellationToken = default)
+        {
+            Runs++;
+            return OnRun?.Invoke() ?? Task.CompletedTask;
+        }
 
         public Task<ScheduleStatusInfo> GetStatusAsync(CancellationToken cancellationToken = default) => Task.FromResult(Next);
 

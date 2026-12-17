@@ -166,7 +166,8 @@ public partial class HelpViewModel : ObservableObject
             "Em 3. Agendamento, escolha a frequência (diária, semanal, a cada X horas) e o horário.",
             "Clique em Ativar agendamento. No Windows ele vai para o Agendador de Tarefas e acorda o computador no horário; no Linux, vai para o crontab.",
             "Notebook: deixe na tomada e com a sessão do Windows aberta (tela bloqueada serve). Se aparecer o aviso das Opções de energia, siga o caminho indicado para permitir acordar o computador.",
-            "No dia seguinte, confira em Registros: cada backup agendado aparece como Modo: linha de comando.",
+            "Clique em Testar pelo Agendador: ele faz o mesmo que o Executar do Agendador de Tarefas e mostra se o backup começou e como terminou.",
+            "No dia seguinte, veja Última execução automática nesta tela (verde = enviado; vermelho = falhou ou nada foi enviado).",
             "Se mover a pasta do programa, abra o programa: o agendamento é reparado sozinho quando a pasta antiga não existe mais."),
 
         new("Mandar algo uma vez só",
