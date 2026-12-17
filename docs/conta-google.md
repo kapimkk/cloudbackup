@@ -43,7 +43,21 @@ Para enviar para outra conta (outro Gmail, ou outro computador que estava com a 
 
 Seus backups e o agendamento continuam iguais. Escolher outro arquivo JSON de credencial também descarta a autorização anterior (ela só vale para o JSON com que foi feita): basta clicar em **Autorizar no navegador** de novo.
 
-**"O Google Drive respondeu 404" / "não encontra a pasta":** a conta conectada não enxerga a pasta do bloco 3. A pasta é de outra conta ou não foi compartilhada com ela. A mensagem diz qual conta está conectada; use **Trocar conta Google** ou compartilhe a pasta com essa conta. Copiar só o JSON e o ID da pasta para outro computador não troca a conta: a autorização fica em `tokens/` de cada pasta portátil. Sem token, a mensagem é `OAuth token not found. Open the application in GUI mode once to authorize your Google account.`
+**"O Google Drive respondeu 404" / "não encontra a pasta":** a conta conectada não enxerga a pasta do bloco 3. A pasta é de outra conta ou não foi compartilhada com ela. A mensagem diz qual conta está conectada; use **Trocar conta Google** ou compartilhe a pasta com essa conta. Copiar só o JSON e o ID da pasta para outro computador não troca a conta: a autorização fica em `tokens/` de cada pasta portátil.
+
+### Configurar uma vez e levar para qualquer computador
+
+O login no Google é feito **uma vez só**, no primeiro computador. A autorização fica em `tokens/`, dentro da pasta do programa, e vale em qualquer computador para onde a pasta for copiada.
+
+1. No Google Cloud, crie o ID do cliente OAuth (aplicativo para computador) e baixe o JSON.
+2. Em **Tela de consentimento OAuth**, clique em **Publicar app** (status **Em produção**). Em modo **Teste**, o Google derruba a autorização a cada 7 dias e o backup para de enviar. Para uso próprio não precisa de verificação do Google: no login aparece o aviso de app não verificado; clique em **Avançado** e continue.
+3. No CloudBackup, configure tudo (Google Drive, backups, agendamento) e clique em **Autorizar no navegador** uma vez.
+4. Copie a **pasta inteira** (com `config.json`, `credentials/` e `tokens/`) para o outro computador, em qualquer lugar.
+5. Abra o `CloudBackup.exe` uma vez lá: ele recria o agendamento do Windows sozinho. Pronto, sem login no Google.
+
+As senhas de banco também vão junto (cifradas com `credentials/senhas.key`). Quem tiver a pasta inteira consegue enviar para o seu Drive e abrir essas senhas: guarde a pasta como guardaria uma senha.
+
+Sem token, a mensagem é `OAuth token not found. Open the application in GUI mode once to authorize your Google account.`
 
 ### Chave de conta de serviço desativada
 

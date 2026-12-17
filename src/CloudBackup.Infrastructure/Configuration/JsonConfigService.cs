@@ -57,7 +57,8 @@ public sealed class JsonConfigService : IConfigService
             var config = await JsonFileStore.ReadAsync<AppConfig>(_paths.ConfigFilePath, cancellationToken)
                 .ConfigureAwait(false);
             config.Normalize();
-            var unreadable = UnprotectPasswords(config);
+            var stored = CaptureSecrets(config);
+            var unreadable = UnprotectPasswords(config, Folder);
             if (unreadable > 0)
             {
                 await _logger.LogWarningAsync(
@@ -70,6 +71,23 @@ public sealed class JsonConfigService : IConfigService
             {
                 throw new ConfigurationException(
                     $"O arquivo '{_paths.ConfigFilePath}' usa a versão de esquema {config.SchemaVersion}, mas esta aplicação entende até a versão {AppConfig.CurrentSchemaVersion}. O arquivo não foi alterado.");
+            }
+
+            // Senhas cifradas só para este Windows e a pasta configurada para ser levada: regrava com a
+            // chave da pasta enquanto ainda dá para abri-las aqui, para o próximo computador abrir também.
+            if (unreadable == 0 && NeedsFolderMigration(config, stored))
+            {
+                try
+                {
+                    await WriteProtectedAsync(config, cancellationToken).ConfigureAwait(false);
+                    await _logger.LogInformationAsync("Senhas do config.json regravadas com a chave da pasta: agora abrem em qualquer computador.", cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    await _logger.LogWarningAsync("Não foi possível regravar as senhas com a chave da pasta: " + exception.Message, cancellationToken)
+                        .ConfigureAwait(false);
+                }
             }
 
             return config;
@@ -94,18 +112,7 @@ public sealed class JsonConfigService : IConfigService
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var plain = CaptureSecrets(config);
-            try
-            {
-                if (config.Workspace.ProtectPasswords && SecretProtector.IsSupported)
-                    ApplySecrets(config, plain.Select(SecretProtector.Protect).ToList());
-
-                await JsonFileStore.WriteAtomicAsync(_paths.ConfigFilePath, config, cancellationToken).ConfigureAwait(false);
-            }
-            finally
-            {
-                ApplySecrets(config, plain);
-            }
+            await WriteProtectedAsync(config, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -113,13 +120,50 @@ public sealed class JsonConfigService : IConfigService
         }
     }
 
+    private FolderSecretProtector Folder => new(_paths.PasswordKeyFilePath);
+
+    private async Task WriteProtectedAsync(AppConfig config, CancellationToken cancellationToken)
+    {
+        var plain = CaptureSecrets(config);
+        try
+        {
+            if (config.Workspace.ProtectPasswords)
+            {
+                if (config.Workspace.PasswordsTravelWithFolder)
+                    ApplySecrets(config, plain.Select(Folder.Protect).ToList());
+                else if (SecretProtector.IsSupported)
+                    ApplySecrets(config, plain.Select(SecretProtector.Protect).ToList());
+            }
+
+            await JsonFileStore.WriteAtomicAsync(_paths.ConfigFilePath, config, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            ApplySecrets(config, plain);
+        }
+    }
+
+    private static bool NeedsFolderMigration(AppConfig config, IReadOnlyList<string> stored) =>
+        config.Workspace.ProtectPasswords
+        && config.Workspace.PasswordsTravelWithFolder
+        && stored.Any(SecretProtector.IsProtected);
+
     /// <summary>Decifra as senhas no lugar e conta as que não abriram.</summary>
-    public static int UnprotectPasswords(AppConfig config)
+    public static int UnprotectPasswords(AppConfig config, FolderSecretProtector? folder = null)
     {
         var failures = 0;
         var values = CaptureSecrets(config)
             .Select(value =>
             {
+                if (FolderSecretProtector.IsProtected(value))
+                {
+                    if (folder is not null && folder.TryUnprotect(value, out var opened))
+                        return opened;
+
+                    failures++;
+                    return string.Empty;
+                }
+
                 if (SecretProtector.TryUnprotect(value, out var plain))
                     return plain;
 

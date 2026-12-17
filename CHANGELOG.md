@@ -2,6 +2,14 @@
 
 Cada push na `main` gera uma versão (número automático). Para escrever a nota de uma versão, crie a seção `## [X.Y.Z]` com o número que ela vai receber; sem seção, a nota lista os commits desde a versão anterior.
 
+## [1.4.7]
+
+Pasta portátil de verdade: configure uma vez e leve a pasta para qualquer computador.
+
+- **Senhas de banco abrem em qualquer computador.** Agora elas são cifradas com uma chave da própria pasta (`credentials/senhas.key`), e não mais presas ao usuário do Windows (DPAPI). Copiou a pasta inteira, abriu, e as senhas estão lá. Senhas já gravadas no modo antigo são regravadas sozinhas na primeira abertura, no computador onde foram criadas. Quem preferir o modo antigo desmarca **Pasta portátil** em Configurações.
+- O login do Google já viajava com a pasta (`tokens/`); a Ajuda e o guia agora explicam o fluxo completo: autorizar uma vez e copiar a pasta inteira.
+- Autorização do Google vencida (`invalid_grant`) agora tem mensagem própria, explicando que app OAuth em modo **Teste** no Google Cloud vence a cada 7 dias e precisa ser publicado.
+
 ## [1.4.6]
 
 - **Login no Google não trava mais a janela.** Se a página do Google der erro ou a aba for fechada, aparece o botão **Cancelar** na janela e o login também desiste sozinho depois de 5 minutos. Os botões voltam e dá para tentar de novo sem reiniciar o programa. Antes, o programa esperava a resposta do navegador para sempre.

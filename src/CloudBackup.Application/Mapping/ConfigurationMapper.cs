@@ -197,7 +197,8 @@ public static class ConfigurationMapper
             PostgresPort = settings.PostgresPort,
             PostgresUsername = settings.PostgresUsername,
             PostgresPassword = settings.PostgresPassword,
-            ProtectPasswords = settings.ProtectPasswords
+            ProtectPasswords = settings.ProtectPasswords,
+            PasswordsTravelWithFolder = settings.PasswordsTravelWithFolder
         };
     }
 
@@ -213,7 +214,8 @@ public static class ConfigurationMapper
             PostgresPort = dto.PostgresPort,
             PostgresUsername = dto.PostgresUsername?.Trim() ?? string.Empty,
             PostgresPassword = dto.PostgresPassword ?? string.Empty,
-            ProtectPasswords = dto.ProtectPasswords
+            ProtectPasswords = dto.ProtectPasswords,
+            PasswordsTravelWithFolder = dto.PasswordsTravelWithFolder
         };
     }
 

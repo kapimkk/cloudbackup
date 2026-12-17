@@ -81,6 +81,10 @@
           <CheckBox Content="Guardar as senhas de banco cifradas"
                     IsChecked="{Binding ProtectPasswords, Mode=TwoWay}"
                     IsEnabled="{Binding CanProtectPasswords}"/>
+          <CheckBox Content="Pasta portátil: as senhas abrem em qualquer computador (desmarque para prender a este Windows)"
+                    IsChecked="{Binding PasswordsTravelWithFolder, Mode=TwoWay}"
+                    IsEnabled="{Binding ProtectPasswords}"
+                    IsVisible="{Binding CanBindToWindows}"/>
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding ProtectionHelp}"/>
         </StackPanel>
       </Border>

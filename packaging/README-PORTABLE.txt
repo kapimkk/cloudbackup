@@ -27,4 +27,7 @@ Ao abrir o programa, um agendamento antigo, desativado ou apontando para outra p
 A tela 3. Agendamento mostra a última execução automática e tem Testar pelo Agendador (o mesmo que o Executar
 do Agendador de Tarefas). Se o Executar do Agendador não faz nada, a tarefa estava desativada: abra o programa.
 Se mover esta pasta depois de agendar, abra o painel e use Atualizar caminho no agendador (backup) e Ativar limpeza automática (logs).
-No Windows as senhas ficam cifradas para o seu usuário: em outro computador, digite-as de novo em Configurações e Backups.
+Levar para outro computador: autorize o Google uma vez, copie a pasta INTEIRA (config.json, credentials, tokens)
+e abra o CloudBackup.exe uma vez no outro computador (ele recria o agendamento). Não precisa login de novo.
+As senhas de banco vão junto, cifradas com credentials/senhas.key. Guarde a pasta como guardaria uma senha.
+No Google Cloud, deixe o app OAuth "Em produção": em modo Teste a autorização vence a cada 7 dias.

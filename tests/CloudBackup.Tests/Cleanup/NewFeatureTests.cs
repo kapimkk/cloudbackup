@@ -130,10 +130,16 @@ public sealed class NewFeatureTests : TempWorkspace
         Assert.Equal("senha-local", config.Workspace.PostgresPassword);
         Assert.Equal("senha-local", loaded.Workspace.PostgresPassword);
         Assert.Equal("senha-job", loaded.BackupJobs[1].DatabaseConfig!.Password);
+        Assert.DoesNotContain("senha-local", disk, StringComparison.Ordinal);
+        Assert.Contains(FolderSecretProtector.Prefix, disk, StringComparison.Ordinal);
+
         if (SecretProtector.IsSupported)
         {
-            Assert.DoesNotContain("senha-local", disk, StringComparison.Ordinal);
-            Assert.Contains(SecretProtector.Prefix, disk, StringComparison.Ordinal);
+            config.Workspace.PasswordsTravelWithFolder = false;
+            await service.SaveAsync(config);
+            var locked = await File.ReadAllTextAsync(Paths.ConfigFilePath);
+            Assert.Contains(SecretProtector.Prefix, locked, StringComparison.Ordinal);
+            Assert.Equal("senha-job", (await service.LoadAsync()).BackupJobs[1].DatabaseConfig!.Password);
         }
     }
 

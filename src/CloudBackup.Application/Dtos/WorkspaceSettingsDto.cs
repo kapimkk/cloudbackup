@@ -29,4 +29,7 @@ public sealed class WorkspaceSettingsDto
 
     /// <summary>No Windows, grava as senhas cifradas para este usuário.</summary>
     public bool ProtectPasswords { get; set; } = true;
+
+    /// <summary>As senhas abrem em qualquer computador para onde a pasta for levada.</summary>
+    public bool PasswordsTravelWithFolder { get; set; } = true;
 }

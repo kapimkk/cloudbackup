@@ -81,12 +81,24 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
     private bool _protectPasswords = true;
 
     /// <summary>O sistema sabe cifrar senhas.</summary>
-    public bool CanProtectPasswords => CloudBackup.Infrastructure.Security.SecretProtector.IsSupported;
+    public bool CanProtectPasswords => true;
 
-    /// <summary>Texto sobre a proteção conforme o sistema.</summary>
-    public string ProtectionHelp => CanProtectPasswords
-        ? "As senhas ficam cifradas no config.json e só abrem neste usuário do Windows. Se levar a pasta para outro computador, digite as senhas de novo."
-        : "No Linux as senhas ficam no config.json em texto. Proteja a pasta do aplicativo com permissões (chmod 700).";
+    /// <summary>A opção de prender as senhas a este Windows existe (DPAPI).</summary>
+    public bool CanBindToWindows => CloudBackup.Infrastructure.Security.SecretProtector.IsSupported;
+
+    /// <summary>As senhas abrem em qualquer computador para onde a pasta for levada.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ProtectionHelp))]
+    private bool _passwordsTravelWithFolder = true;
+
+    /// <summary>Texto sobre a proteção conforme a escolha.</summary>
+    public string ProtectionHelp => !ProtectPasswords
+        ? "As senhas ficam em texto no config.json. Guarde a pasta com cuidado."
+        : PasswordsTravelWithFolder || !CanBindToWindows
+            ? "Pasta portátil: as senhas ficam cifradas com a chave credentials/senhas.key, que vai junto com a pasta. Copie a pasta inteira para outro computador e tudo abre sem digitar de novo. Quem tiver a pasta inteira consegue abrir as senhas, então guarde-a como guardaria as senhas."
+            : "As senhas só abrem neste usuário do Windows. Se levar a pasta para outro computador, terá de digitar as senhas de novo.";
+
+    partial void OnProtectPasswordsChanged(bool value) => OnPropertyChanged(nameof(ProtectionHelp));
 
     private string _saved = string.Empty;
 
@@ -103,7 +115,7 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
         return !HasUnsavedChanges;
     }
 
-    private string Snapshot() => string.Join("\u001f", PgDumpPath, PsqlPath, MySqlDumpPath, MySqlPath, PostgresHost, PostgresPort, PostgresUsername, PostgresPassword, NotifyOnFailure, NotifyOnSuccess, ProtectPasswords);
+    private string Snapshot() => string.Join("\u001f", PgDumpPath, PsqlPath, MySqlDumpPath, MySqlPath, PostgresHost, PostgresPort, PostgresUsername, PostgresPassword, NotifyOnFailure, NotifyOnSuccess, ProtectPasswords, PasswordsTravelWithFolder);
 
     /// <summary>pg_dump.</summary>
     [ObservableProperty]
@@ -164,6 +176,7 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
         PostgresUsername = workspace.PostgresUsername;
         PostgresPassword = workspace.PostgresPassword;
         ProtectPasswords = workspace.ProtectPasswords;
+        PasswordsTravelWithFolder = workspace.PasswordsTravelWithFolder;
         NotifyOnFailure = config.Notifications?.NotifyOnFailure ?? true;
         NotifyOnSuccess = config.Notifications?.NotifyOnSuccess ?? false;
         HasLoaded = true;
@@ -274,7 +287,8 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
                 PostgresPort = (int)port,
                 PostgresUsername = string.IsNullOrWhiteSpace(PostgresUsername) ? "postgres" : PostgresUsername.Trim(),
                 PostgresPassword = PostgresPassword ?? string.Empty,
-                ProtectPasswords = ProtectPasswords
+                ProtectPasswords = ProtectPasswords,
+                PasswordsTravelWithFolder = PasswordsTravelWithFolder
             };
             config.Notifications = new NotificationSettingsDto
             {

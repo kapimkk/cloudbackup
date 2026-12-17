@@ -771,6 +771,13 @@ public sealed class GoogleDriveStorageService(
 
     private static string DescribeFailure(Exception exception)
     {
+        if (exception is Google.Apis.Auth.OAuth2.Responses.TokenResponseException { Error.Error: "invalid_grant" })
+        {
+            return "A autorização da conta Google expirou ou foi cancelada. Em 1. Google Drive, clique em Autorizar no navegador. "
+                + "Se isso volta a acontecer a cada 7 dias, o app OAuth está em modo Teste no Google Cloud: publique-o "
+                + "(Tela de consentimento OAuth > Publicar app) para a autorização não vencer.";
+        }
+
         if (exception is GoogleApiException { HttpStatusCode: System.Net.HttpStatusCode.NotFound })
         {
             return "O Google Drive respondeu 404 (não encontrado): a pasta configurada não existe ou é de outra conta Google. "

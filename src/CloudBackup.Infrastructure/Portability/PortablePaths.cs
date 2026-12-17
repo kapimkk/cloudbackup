@@ -117,6 +117,9 @@ public sealed class PortablePaths
     /// <summary>JSON da conta de serviço gerado pela tela.</summary>
     public string ServiceAccountFilePath => Path.Combine(CredentialsDirectory, "chaves.json");
 
+    /// <summary>Chave que cifra as senhas do config.json para levarem junto com a pasta.</summary>
+    public string PasswordKeyFilePath => Path.Combine(CredentialsDirectory, "senhas.key");
+
     private static bool IsApplicationExecutable(string? processPath)
     {
         if (string.IsNullOrWhiteSpace(processPath))
