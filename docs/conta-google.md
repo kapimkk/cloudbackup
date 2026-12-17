@@ -27,7 +27,9 @@ Um link `https://drive.google.com/drive/u/0/folders/...` ou `https://drive.googl
 4. Em **2. Credencial**, escolha o JSON ou cole Client ID e Client secret. Em **3.**, cole o link ou o ID da pasta. Em **4.**, digite o nome da pasta dos backups.
 5. Clique em **Autorizar no navegador** e depois em **Testar conexão**.
 
-Ao autorizar, o Google sempre mostra a lista de contas, para você escolher a certa. Depois disso o programa testa a conexão sozinho e mostra **Conta Google conectada: e-mail** no bloco 5.
+Ao autorizar, a página do Google abre no Chrome que já está aberto. Se houver mais de um perfil do Chrome aberto (ou o Chrome estiver fechado e tiver vários perfis), o programa pergunta em qual perfil abrir; dá para escolher também o navegador padrão. Sem Chrome instalado, usa o navegador padrão. No Google, a lista de contas sempre aparece, para você escolher a certa.
+
+Se a página der erro ou você fechar a aba, clique em **Cancelar** na janela do CloudBackup (ou espere 5 minutos, quando ele desiste sozinho) e clique em **Autorizar no navegador** de novo. Não é preciso reiniciar o programa. Depois disso o programa testa a conexão sozinho e mostra **Conta Google conectada: e-mail** no bloco 5.
 
 O token fica em `tokens/`. O `--run` só funciona depois dessa autorização.
 

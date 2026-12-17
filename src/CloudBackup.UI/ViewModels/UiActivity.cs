@@ -82,4 +82,46 @@ public partial class UiActivity : ObservableObject
     {
         OnPropertyChanged(nameof(IsIdle));
     }
+
+    private CancellationTokenSource? _cancellation;
+
+    /// <summary>A operação atual pode ser cancelada pelo botão Cancelar da janela.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CancelCommand))]
+    private bool _canCancel;
+
+    /// <summary>A última operação cancelável foi interrompida pelo usuário (e não pelo tempo limite).</summary>
+    public bool CancelledByUser { get; private set; }
+
+    /// <summary>
+    /// Começa uma operação que o usuário pode cancelar. Com <paramref name="timeout"/>, ela também é
+    /// cancelada sozinha, para a janela nunca ficar presa esperando (ex.: login no navegador abandonado).
+    /// </summary>
+    public CancellationToken BeginCancellable(TimeSpan? timeout = null)
+    {
+        _cancellation?.Dispose();
+        _cancellation = new CancellationTokenSource();
+        if (timeout is { } limit)
+            _cancellation.CancelAfter(limit);
+        CancelledByUser = false;
+        CanCancel = true;
+        return _cancellation.Token;
+    }
+
+    /// <summary>Termina a operação cancelável.</summary>
+    public void EndCancellable()
+    {
+        CanCancel = false;
+        _cancellation?.Dispose();
+        _cancellation = null;
+    }
+
+    /// <summary>Interrompe a operação atual.</summary>
+    [RelayCommand(CanExecute = nameof(CanCancel))]
+    private void Cancel()
+    {
+        CancelledByUser = true;
+        Info("Cancelando...");
+        _cancellation?.Cancel();
+    }
 }

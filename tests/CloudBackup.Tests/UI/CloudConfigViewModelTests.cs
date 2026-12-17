@@ -3,6 +3,7 @@ using CloudBackup.Application.UseCases;
 using CloudBackup.Domain.Abstractions;
 using CloudBackup.Domain.Configuration;
 using CloudBackup.Domain.Enums;
+using CloudBackup.Infrastructure.GoogleDrive;
 using CloudBackup.Infrastructure.Portability;
 using CloudBackup.UI.Services;
 using CloudBackup.UI.ViewModels;
@@ -150,15 +151,19 @@ public sealed class CloudConfigViewModelTests : IDisposable
     private static string FakeClient(string id) =>
         "{\"installed\":{\"client_id\":\"" + id + "-teste.apps.googleusercontent.com\",\"client_secret\":\"segredo-falso\",\"redirect_uris\":[\"http://localhost\"]}}";
 
-    private async Task<(CloudConfigViewModel ViewModel, MemoryConfiguration Store, RecordingCloud Cloud, UiActivity Activity, IdleDesktop Desktop)> OAuthFormAsync(int choice = 0)
+    private async Task<(CloudConfigViewModel ViewModel, MemoryConfiguration Store, RecordingCloud Cloud, UiActivity Activity, IdleDesktop Desktop)> OAuthFormAsync(
+        int choice = 0, bool withToken = true, OAuthBrowserChoice? browser = null, ChromeState? chrome = null)
     {
         var credentials = Path.Combine(_root, "credentials");
         Directory.CreateDirectory(credentials);
         await File.WriteAllTextAsync(Path.Combine(credentials, "client_secret_111.json"), FakeClient("111"));
         await File.WriteAllTextAsync(Path.Combine(credentials, "client_secret_222.json"), FakeClient("222"));
         var tokens = Path.Combine(_root, "tokens");
-        Directory.CreateDirectory(tokens);
-        await File.WriteAllTextAsync(Path.Combine(tokens, "token"), "{}");
+        if (withToken)
+        {
+            Directory.CreateDirectory(tokens);
+            await File.WriteAllTextAsync(Path.Combine(tokens, "token"), "{}");
+        }
 
         var store = new MemoryConfiguration();
         store.Config.GoogleDrive.AuthType = AuthType.OAuthDesktop;
@@ -170,7 +175,9 @@ public sealed class CloudConfigViewModelTests : IDisposable
         var cloud = new RecordingCloud(store, tokens);
         var activity = new UiActivity();
         var desktop = new IdleDesktop { Choice = choice };
-        var viewModel = new CloudConfigViewModel(new ConfigSectionStore(store, store), desktop, new PortablePaths(_root), cloud, activity);
+        var viewModel = new CloudConfigViewModel(
+            new ConfigSectionStore(store, store), desktop, new PortablePaths(_root), cloud, activity,
+            browser: browser, detectChrome: () => chrome ?? ChromeState.None);
         await viewModel.LoadAsync();
         return (viewModel, store, cloud, activity, desktop);
     }
@@ -246,6 +253,98 @@ public sealed class CloudConfigViewModelTests : IDisposable
         Assert.True(viewModel.HasOAuthToken);
     }
 
+    [Fact]
+    public async Task Abandoned_google_login_times_out_and_buttons_work_again()
+    {
+        var (viewModel, _, cloud, activity, _) = await OAuthFormAsync(withToken: false);
+        cloud.HangOnAuthorize = true;
+        viewModel.CloudTimeout = TimeSpan.FromMilliseconds(100);
+
+        await viewModel.AuthorizeCommand.ExecuteAsync(null);
+
+        Assert.True(activity.IsError);
+        Assert.Contains("não terminou", activity.Message, StringComparison.Ordinal);
+        Assert.False(activity.IsRunning);
+        Assert.False(activity.CanCancel);
+        Assert.True(viewModel.AuthorizeCommand.CanExecute(null));
+
+        cloud.HangOnAuthorize = false;
+        await viewModel.AuthorizeCommand.ExecuteAsync(null);
+        Assert.False(activity.IsError, activity.Message);
+        Assert.Equal(2, cloud.AuthorizeCalls);
+    }
+
+    [Fact]
+    public async Task Cancel_button_stops_a_google_login_that_went_wrong()
+    {
+        var (viewModel, _, cloud, activity, _) = await OAuthFormAsync(withToken: false);
+        cloud.HangOnAuthorize = true;
+
+        var running = viewModel.AuthorizeCommand.ExecuteAsync(null);
+        for (var wait = 0; wait < 200 && !activity.CanCancel; wait++)
+            await Task.Delay(10);
+        Assert.True(activity.CancelCommand.CanExecute(null));
+        activity.CancelCommand.Execute(null);
+        await running;
+
+        Assert.True(activity.IsError);
+        Assert.Contains("cancelado", activity.Message, StringComparison.Ordinal);
+        Assert.False(activity.IsRunning);
+        Assert.True(viewModel.AuthorizeCommand.CanExecute(null));
+    }
+
+    private static ChromeState TwoOpenProfiles() => new(
+        @"C:\Chrome\chrome.exe",
+        [new ChromeProfile("Default", "Pessoal", "pessoal@gmail.com"), new ChromeProfile("Profile 2", "Trabalho", "trabalho@empresa.com")],
+        ["Default", "Profile 2"],
+        true);
+
+    [Fact]
+    public async Task Two_open_chrome_profiles_ask_which_one_opens_the_login()
+    {
+        var browser = new OAuthBrowserChoice();
+        var (viewModel, _, cloud, activity, desktop) = await OAuthFormAsync(choice: 1, withToken: false, browser: browser, chrome: TwoOpenProfiles());
+
+        await viewModel.AuthorizeCommand.ExecuteAsync(null);
+
+        Assert.Single(desktop.Questions);
+        Assert.Equal("Profile 2", browser.Profile?.Directory);
+        Assert.Equal(@"C:\Chrome\chrome.exe", browser.ChromePath);
+        Assert.Equal(1, cloud.AuthorizeCalls);
+        Assert.False(activity.IsError, activity.Message);
+    }
+
+    [Fact]
+    public async Task Cancelling_the_profile_question_does_not_open_the_login()
+    {
+        var browser = new OAuthBrowserChoice();
+        var (viewModel, _, cloud, activity, _) = await OAuthFormAsync(choice: 3, withToken: false, browser: browser, chrome: TwoOpenProfiles());
+
+        await viewModel.AuthorizeCommand.ExecuteAsync(null);
+
+        Assert.Equal(0, cloud.AuthorizeCalls);
+        Assert.False(activity.IsRunning);
+    }
+
+    [Fact]
+    public async Task Single_open_chrome_is_used_without_asking_and_authorized_account_needs_no_browser()
+    {
+        var browser = new OAuthBrowserChoice();
+        var chrome = TwoOpenProfiles() with { OpenDirectories = ["Profile 2"] };
+        var (viewModel, _, _, _, desktop) = await OAuthFormAsync(withToken: false, browser: browser, chrome: chrome);
+
+        await viewModel.AuthorizeCommand.ExecuteAsync(null);
+
+        Assert.Empty(desktop.Questions);
+        Assert.Equal("Profile 2", browser.Profile?.Directory);
+
+        var already = new OAuthBrowserChoice();
+        var (authorized, _, _, _, asked) = await OAuthFormAsync(withToken: true, browser: already, chrome: TwoOpenProfiles());
+        await authorized.AuthorizeCommand.ExecuteAsync(null);
+        Assert.Empty(asked.Questions);
+        Assert.Null(already.ChromePath);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_root))
@@ -318,16 +417,21 @@ public sealed class CloudConfigViewModelTests : IDisposable
                 : Task.FromResult((false, Email, FolderError));
         }
 
-        public Task<(bool Success, string Message)> AuthorizeAccountAsync(CancellationToken cancellationToken = default)
+        public bool HangOnAuthorize { get; set; }
+
+        public async Task<(bool Success, string Message)> AuthorizeAccountAsync(CancellationToken cancellationToken = default)
         {
             AuthorizeCalls++;
+            if (HangOnAuthorize)
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+
             if (tokens is not null)
             {
                 Directory.CreateDirectory(tokens);
                 File.WriteAllText(Path.Combine(tokens, "token"), "{}");
             }
 
-            return Task.FromResult((true, "autorizado"));
+            return (true, "autorizado");
         }
     }
 

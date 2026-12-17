@@ -81,6 +81,7 @@ internal static class AppHost
         services.AddSingleton<SystemNotifier>();
         services.AddSingleton<IDatabaseDiscoveryService, DatabaseDiscoveryService>();
         services.AddSingleton<IDriveDeskService, DriveDeskService>();
+        services.AddSingleton<OAuthBrowserChoice>();
         services.AddSingleton<IGoogleDriveAuthProvider, GoogleDriveAuthProvider>();
         services.AddSingleton<GoogleDriveStorageService>();
         services.AddSingleton<ICloudStorageService>(provider => provider.GetRequiredService<GoogleDriveStorageService>());

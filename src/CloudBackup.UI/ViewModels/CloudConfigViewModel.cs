@@ -22,6 +22,8 @@ public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
     private readonly ICloudStorageService _cloud;
     private readonly UiActivity _activity;
     private readonly IDriveUploadFolderService? _folders;
+    private readonly OAuthBrowserChoice? _browser;
+    private readonly Func<ChromeState> _detectChrome;
     private bool _applyingFolder;
     private UploadSettings _confirmedUpload = new();
 
@@ -32,9 +34,13 @@ public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
         PortablePaths paths,
         ICloudStorageService cloud,
         UiActivity activity,
-        IDriveUploadFolderService? folders = null)
+        IDriveUploadFolderService? folders = null,
+        OAuthBrowserChoice? browser = null,
+        Func<ChromeState>? detectChrome = null)
     {
         _folders = folders;
+        _browser = browser;
+        _detectChrome = detectChrome ?? ChromeProfiles.Detect;
         _store = store;
         _desktop = desktop;
         _paths = paths;
@@ -394,20 +400,60 @@ public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
     {
         await RunSavedCloudAsync(
             "Salvando e autorizando a conta Google...",
-            async () =>
+            async cancellationToken =>
             {
-                var result = await _cloud.AuthorizeAccountAsync();
+                var result = await _cloud.AuthorizeAccountAsync(cancellationToken);
                 if (!result.Success || !IsOAuthSelected)
                     return (result.Success, result.Message);
 
                 // Logo depois de autorizar, confere a conta escolhida e a pasta: conta errada aparece já aqui.
-                return await TestAndRememberAccountAsync("Conta autorizada. ");
+                return await TestAndRememberAccountAsync(cancellationToken, "Conta autorizada. ");
             });
     }
 
-    private async Task<(bool Success, string Message)> TestAndRememberAccountAsync(string prefix = "")
+    /// <summary>
+    /// Decide onde abrir o login: no único Chrome aberto, ou pergunta qual perfil quando há mais de um.
+    /// Falso quando o usuário cancela a escolha.
+    /// </summary>
+    private async Task<bool> ChooseBrowserAsync()
     {
-        var test = await _cloud.TestConnectionAsync();
+        if (_browser is null)
+            return true;
+
+        var state = _detectChrome();
+        var decision = ChromeProfiles.Decide(state);
+        _browser.ChromePath = state.ExecutablePath;
+        _browser.Profile = decision.Profile;
+        if (decision.Kind != BrowserDecisionKind.Ask)
+            return true;
+
+        var buttons = decision.Candidates.Select(profile => profile.Label).ToList();
+        buttons.Add("Navegador padrão");
+        buttons.Add("Cancelar");
+        var message = state.OpenDirectories.Count > 1
+            ? "Há mais de um perfil do Chrome aberto. Em qual deles o login do Google deve abrir?"
+            : "O Chrome tem mais de um perfil. Em qual deles o login do Google deve abrir?";
+        var choice = await _desktop.ChooseAsync(
+            "Abrir o login do Google em qual perfil?",
+            message + " Depois, na página do Google, escolha a conta dona da pasta do Drive.",
+            buttons);
+        if (choice < 0 || choice == buttons.Count - 1)
+            return false;
+
+        _browser.Profile = choice < decision.Candidates.Count ? decision.Candidates[choice] : null;
+        return true;
+    }
+
+    private string BrowserOpeningMessage() => _browser?.Profile is { } profile
+        ? "Abrindo o login do Google no Chrome, perfil " + profile.Label + "."
+        : "Abrindo o login do Google no navegador padrão.";
+
+    /// <summary>Tempo máximo esperando o login no navegador ou o Google responder.</summary>
+    public TimeSpan CloudTimeout { get; set; } = TimeSpan.FromMinutes(5);
+
+    private async Task<(bool Success, string Message)> TestAndRememberAccountAsync(CancellationToken cancellationToken, string prefix = "")
+    {
+        var test = await _cloud.TestConnectionAsync(cancellationToken);
         if (!string.IsNullOrWhiteSpace(test.AccountEmail))
             await RememberAccountAsync(test.AccountEmail);
 
@@ -491,9 +537,9 @@ public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
     {
         await RunSavedCloudAsync(
             "Salvando e testando a conexão com o Google Drive...",
-            async () =>
+            async cancellationToken =>
             {
-                return await TestAndRememberAccountAsync();
+                return await TestAndRememberAccountAsync(cancellationToken);
             });
     }
 
@@ -689,7 +735,7 @@ public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
         _confirmedUpload = Copy(previousUpload);
     }
 
-    private async Task RunSavedCloudAsync(string start, Func<Task<(bool Success, string Message)>> action)
+    private async Task RunSavedCloudAsync(string start, Func<CancellationToken, Task<(bool Success, string Message)>> action)
     {
         try
         {
@@ -699,7 +745,41 @@ public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
             if (!await PersistFormAsync())
                 return;
 
-            var result = await action();
+            RefreshTokenState();
+            var browser = IsOAuthSelected && !HasOAuthToken;
+            if (browser && !await ChooseBrowserAsync())
+            {
+                _activity.Info("Autorização cancelada antes de abrir o navegador.");
+                return;
+            }
+
+            if (browser)
+            {
+                _activity.Info(BrowserOpeningMessage()
+                    + " Conclua o login lá. Se der errado ou você fechar a aba, clique em Cancelar aqui para tentar de novo.");
+            }
+
+            var cancellationToken = _activity.BeginCancellable(CloudTimeout);
+            (bool Success, string Message) result;
+            try
+            {
+                result = await action(cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                RefreshTokenState();
+                _activity.Error(_activity.CancelledByUser
+                    ? (browser ? "Login no Google cancelado. Clique em Autorizar no navegador para tentar de novo." : "Operação do Google Drive cancelada.")
+                    : (browser
+                        ? "O login no Google não terminou em " + (int)CloudTimeout.TotalMinutes + " minutos. Clique em Autorizar no navegador para tentar de novo."
+                        : "O Google Drive não respondeu em " + (int)CloudTimeout.TotalMinutes + " minutos. Confira a internet e tente de novo."));
+                return;
+            }
+            finally
+            {
+                _activity.EndCancellable();
+            }
+
             ConnectionSucceeded = result.Success;
             ConnectionDetail = result.Message;
             HasConnectionResult = true;

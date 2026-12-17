@@ -2,6 +2,12 @@
 
 Cada push na `main` gera uma versão (número automático). Para escrever a nota de uma versão, crie a seção `## [X.Y.Z]` com o número que ela vai receber; sem seção, a nota lista os commits desde a versão anterior.
 
+## [1.4.6]
+
+- **Login no Google não trava mais a janela.** Se a página do Google der erro ou a aba for fechada, aparece o botão **Cancelar** na janela e o login também desiste sozinho depois de 5 minutos. Os botões voltam e dá para tentar de novo sem reiniciar o programa. Antes, o programa esperava a resposta do navegador para sempre.
+- **O login abre no Chrome que já está aberto.** Com um perfil do Chrome aberto, a página do Google abre nele. Com dois ou mais perfis abertos (ou o Chrome fechado com vários perfis), o programa pergunta em qual perfil abrir, mostrando nome e conta de cada um, com a opção de usar o navegador padrão. Antes abria sempre o navegador/perfil padrão do Windows.
+- A janela de escolha mostra as opções uma por linha quando são muitas ou longas.
+
 ## [1.4.5]
 
 Trocar de conta Google ficou fácil.

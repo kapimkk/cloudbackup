@@ -130,7 +130,8 @@ public partial class HelpViewModel : ObservableObject
             "Clique em Escolher arquivo... e selecione o JSON baixado. Sem o arquivo, marque Não tenho o arquivo e cole o Client ID e o Client secret.",
             "Abra no navegador a pasta do Drive que vai guardar os backups, copie o endereço e cole no campo da pasta.",
             "Em 4. Configuração de envio, digite o nome da pasta dos backups (obrigatório). Marque as subpastas que quiser.",
-            "Clique em Autorizar no navegador, entre com sua conta e permita o acesso.",
+            "Clique em Autorizar no navegador. Ele abre no Chrome que já está aberto; com vários perfis, escolha em qual. Entre com sua conta e permita o acesso.",
+            "Se a página do Google der erro ou você fechar a aba, clique em Cancelar na janela do CloudBackup e tente de novo.",
             "Clique em Testar conexão. A mensagem verde confirma que está tudo certo."),
 
         new("Trocar de conta Google",

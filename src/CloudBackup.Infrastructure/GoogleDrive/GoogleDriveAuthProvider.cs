@@ -15,7 +15,7 @@ namespace CloudBackup.Infrastructure.GoogleDrive;
 /// <summary>
 /// Cria a credencial do Google Drive a partir de um arquivo na pasta portátil.
 /// </summary>
-public sealed class GoogleDriveAuthProvider(PortablePaths paths, ILoggerService logger) : IGoogleDriveAuthProvider
+public sealed class GoogleDriveAuthProvider(PortablePaths paths, ILoggerService logger, OAuthBrowserChoice? browser = null) : IGoogleDriveAuthProvider
 {
     /// <summary>Identificador fixo do token OAuth desta aplicação.</summary>
     public const string OAuthUserId = "cloudbackup-portable";
@@ -107,9 +107,10 @@ public sealed class GoogleDriveAuthProvider(PortablePaths paths, ILoggerService 
                 ClientSecrets = secrets,
                 Scopes = [DriveService.ScopeConstants.Drive],
                 DataStore = store,
-                Prompt = "select_account consent"
+                Prompt = "select_account consent",
+                LoginHint = string.IsNullOrWhiteSpace(browser?.Profile?.Email) ? null : browser.Profile.Email
             });
-            var installed = new AuthorizationCodeInstalledApp(flow, new LocalServerCodeReceiver());
+            var installed = new AuthorizationCodeInstalledApp(flow, new ChromeProfileCodeReceiver(browser));
             return await installed.AuthorizeAsync(OAuthUserId, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)

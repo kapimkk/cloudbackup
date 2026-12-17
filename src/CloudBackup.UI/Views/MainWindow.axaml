@@ -136,6 +136,11 @@
                      Text="{Binding Activity.Message}"
                      TextWrapping="Wrap"
                      IsVisible="{Binding Activity.ShowStatusLine}"/>
+          <Button Content="Cancelar"
+                  HorizontalAlignment="Left"
+                  Command="{Binding Activity.CancelCommand}"
+                  IsVisible="{Binding Activity.CanCancel}"
+                  ToolTip.Tip="Interrompe a operação atual (por exemplo, um login no Google que não terminou) e libera os botões."/>
         </StackPanel>
         <Button Grid.Column="1"
                 VerticalAlignment="Top"

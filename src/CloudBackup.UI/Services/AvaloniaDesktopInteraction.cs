@@ -126,16 +126,20 @@ public sealed class AvaloniaDesktopInteraction : IDesktopInteraction
             Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#1A1A1A"))
         };
 
+        // Muitas opções ou textos longos (ex.: perfis do Chrome com e-mail) ficam uma por linha.
+        var stacked = buttons.Count > 3 || buttons.Sum(text => text.Length) > 48;
         var row = new StackPanel
         {
-            Orientation = Avalonia.Layout.Orientation.Horizontal,
+            Orientation = stacked ? Avalonia.Layout.Orientation.Vertical : Avalonia.Layout.Orientation.Horizontal,
             Spacing = 8,
-            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right
+            HorizontalAlignment = stacked ? Avalonia.Layout.HorizontalAlignment.Stretch : Avalonia.Layout.HorizontalAlignment.Right
         };
         for (var index = 0; index < buttons.Count; index++)
         {
             var captured = index;
             var button = new Button { Content = buttons[index] };
+            if (stacked)
+                button.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
             if (index == 0)
                 button.Classes.Add("primary");
             button.Click += (_, _) =>
