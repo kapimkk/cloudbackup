@@ -1,5 +1,6 @@
 ﻿# Publica as pastas portáteis. No Windows, assina o executável e grava SHA256SUMS.txt.
-#   .\publish-portable.ps1                 pastas em dist\ (uso local, preserva dados do usuário)
+#   .\publish-portable.ps1                 pastas em dist\ (uso local, preserva dados do usuário),
+#                                          com o número da próxima release (tags do git)
 #   .\publish-portable.ps1 -Package        também gera os pacotes de release em release\
 #   .\publish-portable.ps1 -NoSign         não assina (o GitHub Actions usa isto sem certificado)
 #   .\publish-portable.ps1 -Version 1.4.3  grava essa versão no executável e nos pacotes
@@ -18,6 +19,24 @@ if ($Version -and $Version -notmatch '^\d+\.\d+\.\d+$') {
 $ErrorActionPreference = "Stop"
 
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
+
+if (-not $Version) {
+    # Build local: usa o mesmo número que a próxima release vai ter. Com o número base do
+    # Directory.Build.props, o build local parecia mais velho que as releases e o Atualizar sistema
+    # trocava o programa novo por uma versão anterior.
+    Push-Location $Root
+    try {
+        git fetch --tags --quiet 2>$null | Out-Null
+        $next = & (Join-Path $Root ".github\scripts\next-version.ps1") | Where-Object { $_ -like "version=*" } | Select-Object -First 1
+        if ($next) { $Version = $next.Substring(8) }
+    }
+    catch {
+        Write-Warning "Não deu para calcular a versão pelas tags do git; usando a do Directory.Build.props."
+    }
+    finally {
+        Pop-Location
+    }
+}
 $Sdk = Join-Path $env:LOCALAPPDATA "Microsoft\dotnet\dotnet.exe"
 if (Test-Path $Sdk) {
     $env:PATH = (Join-Path $env:LOCALAPPDATA "Microsoft\dotnet") + ";" + $env:PATH

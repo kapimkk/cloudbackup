@@ -20,7 +20,8 @@ internal static partial class WindowsConsoleAttacher
     /// Garante stdout e stderr. Não faz nada se o processo já tem console
     /// ou se o sistema não é Windows.
     /// </summary>
-    public static void TryAttach()
+    /// <param name="allowNewConsole">Sem console de origem, cria um novo. Falso no backup agendado.</param>
+    public static void TryAttach(bool allowNewConsole = true)
     {
         if (!OperatingSystem.IsWindows())
             return;
@@ -31,7 +32,12 @@ internal static partial class WindowsConsoleAttacher
                 return;
 
             if (!AttachConsole(AttachParentProcess) && Marshal.GetLastWin32Error() != ErrorAccessDenied)
+            {
+                if (!allowNewConsole)
+                    return;
+
                 AllocConsole();
+            }
 
             RebindOutput(StandardOutputHandle, errorStream: false);
             RebindOutput(StandardErrorHandle, errorStream: true);

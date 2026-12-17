@@ -13,8 +13,9 @@ namespace CloudBackup.Infrastructure.Scheduling;
 /// Registra a tarefa no Agendador do Windows com schtasks e um XML, sem pedir elevação.
 /// </summary>
 /// <remarks><paramref name="elevated"/> só é passado nos testes; o padrão é o processo atual estar como administrador.</remarks>
-public sealed class WindowsTaskSchedulerService(IProcessRunner processRunner, PortablePaths paths, ILoggerService logger, ScheduleProfile? profile = null, bool? elevated = null) : ITaskSchedulerService
+public sealed class WindowsTaskSchedulerService(IProcessRunner processRunner, PortablePaths paths, ILoggerService logger, ScheduleProfile? profile = null, bool? elevated = null, Func<bool>? hasBattery = null) : ITaskSchedulerService
 {
+    private readonly Func<bool> _hasBattery = hasBattery ?? WindowsPowerPolicy.HasBattery;
     private readonly ScheduleProfile _profile = profile ?? ScheduleProfile.Backup;
     private readonly bool _elevated = elevated ?? Security.Elevation.IsElevated;
 
@@ -50,13 +51,16 @@ public sealed class WindowsTaskSchedulerService(IProcessRunner processRunner, Po
             throw AccessDenied();
 
         WindowsScheduledTaskXml.ScheduledCommand registered;
+        WindowsScheduledTaskXml.ScheduledState state;
         try
         {
             registered = WindowsScheduledTaskXml.ReadExecution(result.StandardOutput);
+            state = WindowsScheduledTaskXml.ReadState(result.StandardOutput);
         }
         catch (System.Xml.XmlException)
         {
             registered = new WindowsScheduledTaskXml.ScheduledCommand(null, null);
+            state = new WindowsScheduledTaskXml.ScheduledState(true, false);
         }
 
         if (registered.FileName is null)
@@ -71,11 +75,43 @@ public sealed class WindowsTaskSchedulerService(IProcessRunner processRunner, Po
 
         var launch = PortableLaunchCommand.Resolve(_profile.LaunchArgument);
         var mismatch = !launch.Matches(registered.FileName, registered.Arguments);
-        var summary = mismatch
-            ? "O agendador aponta para outro executável. A pasta portátil foi movida. Configure o agendamento de novo."
-            : "Agendamento registrado no Agendador de Tarefas do Windows.";
+        var outdated = !state.WakesComputer;
+        string summary;
+        if (mismatch)
+            summary = "O agendador aponta para outro executável. A pasta portátil foi movida. Configure o agendamento de novo.";
+        else if (!state.Enabled)
+            summary = "A tarefa está registrada, mas desativada no Agendador do Windows: ela não roda no horário.";
+        else if (outdated)
+            summary = "A tarefa foi criada por uma versão antiga e não acorda o computador. Clique em Ativar agendamento para regravá-la.";
+        else
+            summary = "Agendamento registrado no Agendador de Tarefas do Windows. O Windows acorda o computador no horário.";
 
-        return new ScheduleStatusInfo(true, ScheduleStatusInfo.WindowsPlatform, registered.FileName, mismatch, summary);
+        var power = await PowerWarningAsync(cancellationToken).ConfigureAwait(false);
+        return new ScheduleStatusInfo(true, ScheduleStatusInfo.WindowsPlatform, registered.FileName, mismatch, summary, state.Enabled, outdated, power);
+    }
+
+    private async Task<string> PowerWarningAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var query = await processRunner.RunAsync(new ProcessExecution
+            {
+                FileName = "powercfg.exe",
+                ArgumentList = ["/query", "SCHEME_CURRENT", "SUB_SLEEP", "RTCWAKE"],
+                StandardOutputEncoding = Encoding.Default,
+                StandardErrorEncoding = Encoding.Default,
+                LogCapturedOutput = false,
+                Timeout = TimeSpan.FromSeconds(15)
+            }, cancellationToken).ConfigureAwait(false);
+            if (query.TimedOut || query.ExitCode != 0)
+                return string.Empty;
+
+            return WindowsPowerPolicy.Describe(WindowsPowerPolicy.ParseWakeTimers(query.StandardOutput), _hasBattery());
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return string.Empty;
+        }
     }
 
     /// <inheritdoc />

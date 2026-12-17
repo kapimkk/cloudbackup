@@ -36,6 +36,7 @@ public static class WindowsScheduledTaskXml
                 new XElement(Namespace + "Enabled", settings.Enabled),
                 new XElement(Namespace + "Hidden", true),
                 new XElement(Namespace + "StartWhenAvailable", true),
+                new XElement(Namespace + "WakeToRun", true),
                 new XElement(Namespace + "MultipleInstancesPolicy", "IgnoreNew"),
                 new XElement(Namespace + "DisallowStartIfOnBatteries", false),
                 new XElement(Namespace + "StopIfGoingOnBatteries", false),
@@ -54,6 +55,30 @@ public static class WindowsScheduledTaskXml
 
     /// <summary>Executável e argumentos lidos de um XML exportado pelo schtasks.</summary>
     public readonly record struct ScheduledCommand(string? FileName, string? Arguments);
+
+    /// <summary>Estado da tarefa lido de um XML exportado pelo schtasks.</summary>
+    /// <param name="Enabled">A tarefa está ligada (ausente no XML = ligada, que é o padrão do Windows).</param>
+    /// <param name="WakesComputer">A tarefa acorda o computador (<c>WakeToRun</c>), gravado desde a versão 1.4.3.</param>
+    public readonly record struct ScheduledState(bool Enabled, bool WakesComputer);
+
+    /// <summary>Lê se a tarefa está ligada e se acorda o computador.</summary>
+    public static ScheduledState ReadState(string xml)
+    {
+        if (string.IsNullOrWhiteSpace(xml))
+            return new ScheduledState(true, false);
+
+        var start = xml.IndexOf('<');
+        if (start < 0)
+            return new ScheduledState(true, false);
+
+        var document = XDocument.Parse(xml[start..].TrimStart('\uFEFF'));
+        var settings = document.Descendants().FirstOrDefault(element => element.Name.LocalName == "Settings");
+        var enabled = settings?.Elements().FirstOrDefault(element => element.Name.LocalName == "Enabled")?.Value?.Trim();
+        var wake = settings?.Elements().FirstOrDefault(element => element.Name.LocalName == "WakeToRun")?.Value?.Trim();
+        return new ScheduledState(
+            !string.Equals(enabled, "false", StringComparison.OrdinalIgnoreCase),
+            string.Equals(wake, "true", StringComparison.OrdinalIgnoreCase));
+    }
 
     /// <summary>Lê o bloco Exec de um XML exportado pelo schtasks.</summary>
     public static ScheduledCommand ReadExecution(string xml)

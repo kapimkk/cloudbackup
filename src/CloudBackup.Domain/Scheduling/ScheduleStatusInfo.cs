@@ -3,12 +3,18 @@ namespace CloudBackup.Domain.Scheduling;
 /// <summary>
 /// Estado do agendamento registrado no sistema operacional.
 /// </summary>
+/// <param name="IsEnabledInOs">A tarefa está ligada no sistema (uma tarefa desativada nunca roda).</param>
+/// <param name="IsOutdated">A tarefa foi criada por uma versão antiga e precisa ser regravada (ex.: não acorda o computador).</param>
+/// <param name="PowerWarning">Aviso sobre a energia do computador que pode impedir o horário, ou vazio.</param>
 public sealed record ScheduleStatusInfo(
     bool IsRegisteredInOs,
     string PlatformName,
     string? RegisteredExecutablePath,
     bool PathMismatchWarning,
-    string HumanReadableSummary)
+    string HumanReadableSummary,
+    bool IsEnabledInOs = true,
+    bool IsOutdated = false,
+    string PowerWarning = "")
 {
     /// <summary>Nome mostrado quando o sistema é o Windows.</summary>
     public const string WindowsPlatform = "Windows Task Scheduler";

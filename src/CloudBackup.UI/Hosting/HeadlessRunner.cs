@@ -2,6 +2,7 @@ using CloudBackup.Application.Cli;
 using CloudBackup.Domain.Abstractions;
 using CloudBackup.Infrastructure.Cleanup;
 using CloudBackup.Infrastructure.Notifications;
+using CloudBackup.Infrastructure.Portability;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CloudBackup.UI.Hosting;
@@ -17,7 +18,9 @@ internal static class HeadlessRunner
     public static int Run(CliRunRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        WindowsConsoleAttacher.TryAttach();
+        // Só usa o console de quem chamou (um terminal). Pelo Agendador não há console: criar um abriria
+        // uma janela preta no meio da noite e, se alguém a fechasse, o backup seria interrompido.
+        WindowsConsoleAttacher.TryAttach(allowNewConsole: false);
         return RunAsync(request).GetAwaiter().GetResult();
     }
 
@@ -57,6 +60,7 @@ internal static class HeadlessRunner
                     "Aplicação iniciada. Modo: linha de comando (" + scope + ").",
                     cancellation.Token);
 
+                await NetworkReadiness.WaitAsync(logger, TimeSpan.FromMinutes(3), TimeSpan.FromSeconds(10), cancellationToken: cancellation.Token);
                 var orchestrator = AppHost.Services.GetRequiredService<IBackupOrchestrator>();
                 var result = await orchestrator.RunAsync(request.JobId, cancellation.Token);
                 await logger.LogInformationAsync("Log do dia: " + logger.DailyLogFilePath, cancellation.Token);

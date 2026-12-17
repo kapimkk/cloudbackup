@@ -12,6 +12,9 @@ public static class UploadFolderLayout
     /// <summary>Tamanho máximo do nome de uma pasta.</summary>
     public const int MaxNameLength = 100;
 
+    /// <summary>Nome dado à pasta de envio de um config.json antigo, que já tinha pasta do Drive mas não tinha este nome.</summary>
+    public const string LegacyFolderName = "CloudBackup";
+
     /// <summary>Subpasta dos backups de arquivos.</summary>
     public const string FilesFolder = "Arquivos";
 

@@ -109,6 +109,12 @@ public sealed class AppConfig
         GoogleDrive.Upload ??= new UploadSettings();
         GoogleDrive.Upload.FolderName = GoogleDrive.Upload.FolderName?.Trim() ?? string.Empty;
         GoogleDrive.Upload.FolderId = GoogleDrive.Upload.FolderId?.Trim() ?? string.Empty;
+        if (GoogleDrive.Upload.FolderName.Length == 0 && !string.IsNullOrWhiteSpace(GoogleDrive.TargetFolderId))
+        {
+            // config.json de antes da 1.4.2: já enviava para o Drive, então continua enviando, agora dentro
+            // de uma pasta com nome padrão, sem o backup agendado parar até alguém abrir a tela.
+            GoogleDrive.Upload.FolderName = UploadFolderLayout.LegacyFolderName;
+        }
 
         Schedule ??= new ScheduleSettings();
         Schedule.Normalize();

@@ -2,6 +2,19 @@
 
 Cada push na `main` gera uma versão (número automático). Para escrever a nota de uma versão, crie a seção `## [X.Y.Z]` com o número que ela vai receber; sem seção, a nota lista os commits desde a versão anterior.
 
+## [1.4.3]
+
+Correção do backup agendado que não rodava (ex.: notebook com backup às 3h).
+
+- **Ativar agendamento agora sempre ativa.** Antes, com a caixa *Rodar automaticamente* desmarcada, o botão gravava a tarefa **desativada** no Windows e dizia que estava tudo certo; a caixa foi retirada. **Desativar agendamento** também grava o agendamento como desligado.
+- **A tarefa acorda o computador** no horário (`WakeToRun`). Antes, um notebook dormindo ou com a tampa fechada não rodava o backup.
+- **Reparo automático ao abrir o programa**, sem recadastrar nada: a tarefa criada pela versão anterior é regravada com o mesmo horário e os mesmos backups; a que ficou desativada pelo botão antigo é ligada; a que sumiu com o agendamento ligado é recriada; a que apontava para uma pasta que não existe mais passa a apontar para esta. A tela mostra o que foi reparado.
+- A tela de Agendamento e o Início avisam quando a tarefa está desativada no Windows e quando as Opções de energia não deixam acordar o computador (na tomada ou, em notebook, na bateria), com o caminho para mudar.
+- O backup agendado espera a internet voltar (até 3 minutos) depois que o computador acorda, em vez de falhar no envio.
+- O backup agendado não abre mais uma janela preta de console no meio da noite (fechá-la interrompia o backup).
+- `config.json` antigo, com pasta do Drive mas sem o nome da pasta de envio, passa a usar a pasta `CloudBackup` em vez de recusar o envio.
+- Build local (`publish-portable.ps1` sem `-Version`) recebe o número da próxima release. Antes saía com o número base, parecia mais velho que as releases e o *Atualizar sistema* trocava o programa novo por uma versão anterior.
+
 ## [1.4.2]
 
 - **Configuração de envio obrigatória** em 1. Google Drive: nome da pasta que o CloudBackup cria dentro da pasta de destino. Todo backup e Envio rápido vai para dentro dela.

@@ -164,8 +164,10 @@ public partial class HelpViewModel : ObservableObject
             "Faz o backup rodar sozinho no horário escolhido.",
             "IconClock", AppSection.Schedule, "Abrir Agendamento",
             "Em 3. Agendamento, escolha a frequência (diária, semanal, a cada X horas) e o horário.",
-            "Clique em Ativar agendamento. No Windows ele vai para o Agendador de Tarefas; no Linux, para o crontab.",
-            "Se mover a pasta do programa, volte aqui e clique em Atualizar caminho no agendador."),
+            "Clique em Ativar agendamento. No Windows ele vai para o Agendador de Tarefas e acorda o computador no horário; no Linux, vai para o crontab.",
+            "Notebook: deixe na tomada e com a sessão do Windows aberta (tela bloqueada serve). Se aparecer o aviso das Opções de energia, siga o caminho indicado para permitir acordar o computador.",
+            "No dia seguinte, confira em Registros: cada backup agendado aparece como Modo: linha de comando.",
+            "Se mover a pasta do programa, abra o programa: o agendamento é reparado sozinho quando a pasta antiga não existe mais."),
 
         new("Mandar algo uma vez só",
             "Para enviar um arquivo ou pasta agora, sem criar um backup fixo.",

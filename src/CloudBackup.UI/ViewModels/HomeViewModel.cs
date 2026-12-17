@@ -54,7 +54,7 @@ public partial class HomeViewModel : ObservableObject
     };
 
     /// <summary>Passo 3 pronto.</summary>
-    public bool ScheduleDone => _scheduler.ScheduleEnabled && _scheduler.IsRegistered && !_scheduler.PathMismatchWarning;
+    public bool ScheduleDone => _scheduler.ScheduleEnabled && _scheduler.IsRegistered && _scheduler.IsEnabledInOs && !_scheduler.PathMismatchWarning;
 
     /// <summary>Texto do passo 3.</summary>
     public string ScheduleStatus
@@ -65,6 +65,8 @@ public partial class HomeViewModel : ObservableObject
                 return "A pasta do aplicativo mudou de lugar. Abra Agendamento e atualize o caminho.";
             if (ScheduleDone)
                 return "Automático: " + _scheduler.ScheduleSummary + ".";
+            if (_scheduler.IsRegistered && !_scheduler.IsEnabledInOs)
+                return "A tarefa está desativada no Windows e não roda. Abra Agendamento e clique em Ativar agendamento.";
             if (_scheduler.ScheduleEnabled && !_scheduler.IsRegistered)
                 return "Horário escolhido, mas ainda não registrado no sistema.";
             return "Desligado. O backup só roda quando você clicar.";

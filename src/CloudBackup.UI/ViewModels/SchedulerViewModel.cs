@@ -93,6 +93,28 @@ public partial class SchedulerViewModel : ObservableObject, IUnsavedChanges
     [ObservableProperty]
     private bool _isRegistered;
 
+    /// <summary>A tarefa registrada está ligada no sistema.</summary>
+    [ObservableProperty]
+    private bool _isEnabledInOs = true;
+
+    /// <summary>Aviso sobre as Opções de energia, ou vazio.</summary>
+    [ObservableProperty]
+    private string _powerWarning = string.Empty;
+
+    /// <summary>Há aviso de energia para mostrar.</summary>
+    public bool HasPowerWarning => PowerWarning.Length > 0;
+
+    /// <summary>Último reparo automático feito ao abrir o programa, ou vazio.</summary>
+    [ObservableProperty]
+    private string _repairMessage = string.Empty;
+
+    /// <summary>Há reparo para contar.</summary>
+    public bool HasRepairMessage => RepairMessage.Length > 0;
+
+    partial void OnPowerWarningChanged(string value) => OnPropertyChanged(nameof(HasPowerWarning));
+
+    partial void OnRepairMessageChanged(string value) => OnPropertyChanged(nameof(HasRepairMessage));
+
     /// <summary>Verdadeiro depois da leitura do config.json.</summary>
     [ObservableProperty]
     private bool _hasLoaded;
@@ -158,16 +180,89 @@ public partial class SchedulerViewModel : ObservableObject, IUnsavedChanges
         Apply(config.Schedule);
         HasLoaded = true;
         _saved = Snapshot();
-        await RefreshStatusAsync();
+        var status = await RefreshStatusAsync();
+        if (status is not null && await RepairAsync(config.Schedule, status))
+            await RefreshStatusAsync();
+    }
+
+    /// <summary>
+    /// Deixa a tarefa do sistema igual ao que está salvo, sem pedir nada ao usuário:
+    /// regrava a tarefa de uma versão antiga (que não acordava o computador ou ficou desativada),
+    /// recria a que sumiu com o agendamento ligado e reaponta a que ficou presa num executável que não existe mais.
+    /// Uma tarefa antiga desativada com o agendamento desligado veio do botão Ativar agendamento antigo,
+    /// que gravava a tarefa desligada quando a caixa "Rodar automaticamente" estava desmarcada: o pedido era ativar.
+    /// </summary>
+    private async Task<bool> RepairAsync(ScheduleSettingsDto saved, ScheduleStatusInfo status)
+    {
+        if (status.PlatformName == ScheduleStatusInfo.UnsupportedPlatform)
+            return false;
+
+        var legacyDisabled = !saved.Enabled && status.IsRegisteredInOs && status.IsOutdated && !status.PathMismatchWarning;
+        if (!saved.Enabled && !legacyDisabled)
+            return false;
+
+        var registeredGone = status.PathMismatchWarning
+            && !string.IsNullOrWhiteSpace(status.RegisteredExecutablePath)
+            && !File.Exists(status.RegisteredExecutablePath.Trim('"'));
+        string? reason = null;
+        if (legacyDisabled)
+            reason = "a tarefa criada pela versão anterior estava desativada no Windows e foi ligada";
+        else if (!status.IsRegisteredInOs)
+            reason = "o agendamento estava ligado, mas a tarefa não existia no Windows deste computador";
+        else if (registeredGone)
+            reason = "a tarefa apontava para um executável que não existe mais";
+        else if (!status.PathMismatchWarning && !status.IsEnabledInOs)
+            reason = "a tarefa estava desativada no Windows";
+        else if (!status.PathMismatchWarning && status.IsOutdated)
+            reason = "a tarefa foi criada por uma versão antiga, que não acordava o computador";
+
+        if (reason is null)
+            return false;
+
+        try
+        {
+            if (!TryBuild(out var schedule, out _))
+                return false;
+
+            schedule.Enabled = true;
+            if (!saved.Enabled)
+            {
+                var (config, _) = await _store.LoadAsync();
+                if (config is null)
+                    return false;
+
+                config.Schedule = ToDto(schedule);
+                var written = await _store.SaveAsync(config);
+                if (!written.Success)
+                    return false;
+
+                Apply(config.Schedule);
+                _saved = Snapshot();
+            }
+
+            await _scheduler.RegisterOrUpdateScheduleAsync(schedule);
+            RepairMessage = "Agendamento reparado automaticamente: " + reason + ". Seus backups e horário foram mantidos.";
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+        catch (Exception exception)
+        {
+            RepairMessage = "Não foi possível reparar o agendamento sozinho (" + exception.Message + "). Clique em Ativar agendamento.";
+            return false;
+        }
     }
 
     /// <summary>Consulta o agendador sem marcar a janela como ocupada.</summary>
-    public async Task RefreshStatusAsync()
+    public async Task<ScheduleStatusInfo?> RefreshStatusAsync()
     {
         try
         {
             var status = await _scheduler.GetStatusAsync();
             ApplyStatus(status);
+            return status;
         }
         catch (OperationCanceledException)
         {
@@ -184,6 +279,8 @@ public partial class SchedulerViewModel : ObservableObject, IUnsavedChanges
             StatusSummary = exception.Message;
             PathMismatchWarning = false;
         }
+
+        return null;
     }
 
     /// <summary>Grava a preferência e registra ou atualiza a tarefa no sistema.</summary>
@@ -203,7 +300,18 @@ public partial class SchedulerViewModel : ObservableObject, IUnsavedChanges
             _activity.IsRunning = true;
             _activity.Info("Removendo o agendamento do sistema...");
             await _scheduler.UnregisterScheduleAsync();
-            _activity.Success("Agendamento automático removido.");
+            var (config, _) = await _store.LoadAsync();
+            if (config is not null && config.Schedule.Enabled)
+            {
+                // Desligado no config.json também, senão o reparo automático recriaria a tarefa ao abrir o programa.
+                config.Schedule.Enabled = false;
+                await _store.SaveAsync(config);
+            }
+
+            ScheduleEnabled = false;
+            _saved = Snapshot();
+            RepairMessage = string.Empty;
+            _activity.Success("Agendamento automático desativado.");
         }
         catch (OperationCanceledException)
         {
@@ -248,6 +356,8 @@ public partial class SchedulerViewModel : ObservableObject, IUnsavedChanges
 
     private async Task SaveAndRegisterAsync()
     {
+        // Ativar agendamento sempre ativa: antes, com a caixa desmarcada, a tarefa era gravada desligada e nunca rodava.
+        ScheduleEnabled = true;
         if (!TryBuild(out var schedule, out var error))
         {
             _activity.Error(error ?? "O agendamento ainda não pode ser registrado.");
@@ -278,7 +388,8 @@ public partial class SchedulerViewModel : ObservableObject, IUnsavedChanges
             _saved = Snapshot();
             _activity.Info("Registrando o agendamento no sistema...");
             await _scheduler.RegisterOrUpdateScheduleAsync(domain);
-            _activity.Success("Agendamento gravado no sistema.");
+            RepairMessage = string.Empty;
+            _activity.Success("Agendamento ativado: " + ScheduleExpression.Describe(domain) + ". O Windows acorda o computador no horário.");
         }
         catch (OperationCanceledException)
         {
@@ -315,6 +426,8 @@ public partial class SchedulerViewModel : ObservableObject, IUnsavedChanges
         RegisteredPath = status.RegisteredExecutablePath ?? string.Empty;
         PathMismatchWarning = status.PathMismatchWarning;
         IsRegistered = status.IsRegisteredInOs;
+        IsEnabledInOs = status.IsEnabledInOs;
+        PowerWarning = status.PowerWarning ?? string.Empty;
     }
 
     private bool TryBuild(out ScheduleSettings settings, out string? error)

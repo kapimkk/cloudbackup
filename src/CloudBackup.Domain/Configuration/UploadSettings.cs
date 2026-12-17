@@ -25,5 +25,6 @@ public sealed class UploadSettings
     public bool SubfolderPerMonth { get; set; }
 
     /// <summary>O envio está configurado (nome válido).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
     public bool IsConfigured => UploadFolderLayout.ValidateFolderName(FolderName) is null;
 }

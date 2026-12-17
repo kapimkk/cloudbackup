@@ -43,6 +43,8 @@ public sealed class TaskSchedulerServiceTests : TempWorkspace
         var document = XDocument.Parse(xmlText);
         Assert.Equal("true", Value(document, "Hidden"));
         Assert.Equal("true", Value(document, "StartWhenAvailable"));
+        Assert.Equal("true", Value(document, "WakeToRun"));
+        Assert.Equal("true", Value(document, "Enabled"));
         Assert.Equal("LeastPrivilege", Value(document, "RunLevel"));
         Assert.Equal("InteractiveToken", Value(document, "LogonType"));
         Assert.Contains("Monday", LocalNames(document), StringComparer.Ordinal);

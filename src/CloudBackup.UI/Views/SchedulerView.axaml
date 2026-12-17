@@ -16,6 +16,14 @@
                      IsVisible="{Binding HasRegisteredExecutable}"/>
         </StackPanel>
 
+        <Border Classes="banner success" IsVisible="{Binding HasRepairMessage}">
+          <TextBlock TextWrapping="Wrap" Text="{Binding RepairMessage}"/>
+        </Border>
+
+        <Border Classes="banner warning" IsVisible="{Binding HasPowerWarning}">
+          <TextBlock TextWrapping="Wrap" Text="{Binding PowerWarning}"/>
+        </Border>
+
         <Border Classes="banner warning" IsVisible="{Binding PathMismatchWarning}">
           <StackPanel Spacing="10">
             <TextBlock TextWrapping="Wrap"
@@ -28,8 +36,7 @@
         </Border>
 
         <TextBlock Classes="muted" TextWrapping="Wrap"
-                   Text="Escolha quando os backups ligados devem rodar sozinhos. Depois clique em Ativar agendamento: o Windows passa a rodar o backup mesmo com esta janela fechada."/>
-        <CheckBox Content="Rodar automaticamente" IsChecked="{Binding ScheduleEnabled, Mode=TwoWay}"/>
+                   Text="Escolha quando os backups ligados devem rodar sozinhos. Depois clique em Ativar agendamento: o Windows passa a rodar o backup mesmo com esta janela fechada e acorda o computador se ele estiver dormindo."/>
         <StackPanel Spacing="6">
           <TextBlock Classes="field-label" Text="Frequência"/>
           <ComboBox ItemsSource="{Binding Frequencies}"
@@ -68,7 +75,7 @@
         </StackPanel>
         <TextBlock Classes="muted" Text="{Binding ScheduleSummary}" TextWrapping="Wrap"/>
         <TextBlock Classes="muted" TextWrapping="Wrap"
-                   Text="No Windows a tarefa fica oculta, na sua conta, e dispara um backup perdido se o computador estava desligado. No Linux só a linha desta aplicação entra no crontab."/>
+                   Text="No Windows a tarefa fica oculta, na sua conta: acorda o computador no horário e, se ele estava desligado, roda o backup perdido assim que você entrar. Ela precisa da sua sessão do Windows aberta (pode estar bloqueada). No Linux só a linha desta aplicação entra no crontab."/>
         <WrapPanel Orientation="Horizontal">
           <Button Classes="primary"
                   Margin="0,0,8,8"

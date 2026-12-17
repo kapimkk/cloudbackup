@@ -17,5 +17,8 @@ Atualizar: Sistema > Atualizar sistema > Atualizar agora. Baixa a versão nova,
 confere o SHA-256, troca só o programa e abre de novo. Seus dados nesta pasta não mudam.
 
 Linha de comando: CloudBackup --run | CloudBackup --run --job ID | CloudBackup --clean-logs | CloudBackup --help
+Backup agendado: o Windows acorda o computador no horário. Em notebook, deixe na tomada e com a sessão aberta
+(tela bloqueada serve). A tela 3. Agendamento avisa se as Opções de energia impedem acordar o computador.
+Ao abrir o programa, um agendamento antigo, desativado ou apontando para outra pasta é reparado sozinho.
 Se mover esta pasta depois de agendar, abra o painel e use Atualizar caminho no agendador (backup) e Ativar limpeza automática (logs).
 No Windows as senhas ficam cifradas para o seu usuário: em outro computador, digite-as de novo em Configurações e Backups.
