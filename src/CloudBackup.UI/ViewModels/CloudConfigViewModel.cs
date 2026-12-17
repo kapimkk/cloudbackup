@@ -310,6 +310,8 @@ public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
 
         SelectedAuthType = FieldOptions.ForAuth(config.GoogleDrive.AuthType);
         CredentialsFilePath = config.GoogleDrive.CredentialsFilePath;
+        _savedCredentialsPath = config.GoogleDrive.CredentialsFilePath ?? string.Empty;
+        ConnectedAccount = config.GoogleDrive.AccountEmail ?? string.Empty;
         _applyingFolder = true;
         TargetFolderId = config.GoogleDrive.TargetFolderId;
         _savedTargetFolderId = config.GoogleDrive.TargetFolderId;
@@ -395,9 +397,93 @@ public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
             async () =>
             {
                 var result = await _cloud.AuthorizeAccountAsync();
-                return (result.Success, result.Message);
+                if (!result.Success || !IsOAuthSelected)
+                    return (result.Success, result.Message);
+
+                // Logo depois de autorizar, confere a conta escolhida e a pasta: conta errada aparece já aqui.
+                return await TestAndRememberAccountAsync("Conta autorizada. ");
             });
     }
+
+    private async Task<(bool Success, string Message)> TestAndRememberAccountAsync(string prefix = "")
+    {
+        var test = await _cloud.TestConnectionAsync();
+        if (!string.IsNullOrWhiteSpace(test.AccountEmail))
+            await RememberAccountAsync(test.AccountEmail);
+
+        var message = test.IsValid
+            ? prefix + "Conectado como " + test.AccountEmail + "."
+            : string.IsNullOrWhiteSpace(test.ErrorMessage)
+                ? "A conexão com o Google Drive falhou."
+                : test.ErrorMessage;
+        return (test.IsValid, message);
+    }
+
+    private async Task RememberAccountAsync(string email)
+    {
+        ConnectedAccount = email.Trim();
+        var (config, _) = await _store.LoadAsync();
+        if (config is null || string.Equals(config.GoogleDrive.AccountEmail, ConnectedAccount, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        config.GoogleDrive.AccountEmail = ConnectedAccount;
+        await _store.SaveAsync(config);
+    }
+
+    /// <summary>Conta Google conectada (último teste), ou vazio.</summary>
+    [ObservableProperty]
+    private string _connectedAccount = string.Empty;
+
+    /// <summary>Linha da conta conectada.</summary>
+    public string ConnectedAccountText => ConnectedAccount.Length > 0
+        ? "Conta Google conectada: " + ConnectedAccount
+        : HasOAuthToken ? "Conta autorizada. Clique em Testar conexão para ver qual é." : "Nenhuma conta Google conectada neste computador.";
+
+    partial void OnConnectedAccountChanged(string value) => OnPropertyChanged(nameof(ConnectedAccountText));
+
+    private string _savedCredentialsPath = string.Empty;
+
+    /// <summary>
+    /// Desconecta a conta Google deste computador e abre o navegador para escolher outra.
+    /// A pasta de envio é conferida de novo na conta nova.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanSwitchAccount))]
+    private async Task SwitchAccountAsync()
+    {
+        var current = ConnectedAccount.Length > 0 ? "a conta " + ConnectedAccount : "a conta Google atual";
+        var choice = await _desktop.ChooseAsync(
+            "Trocar conta Google",
+            "Isto desconecta " + current + " deste computador e abre o navegador para você escolher a outra conta.\n\n"
+            + "Antes, confira em 3. Pasta do Drive o link ou ID de uma pasta da conta nova (ou compartilhada com ela). "
+            + "A pasta dos backups é procurada ou criada de novo na conta nova. Seus backups e o agendamento continuam iguais.",
+            ["Trocar de conta", "Cancelar"]);
+        if (choice != 0)
+            return;
+
+        var signedOut = await _cloud.SignOutAsync();
+        if (!signedOut.Success)
+        {
+            _activity.Error(signedOut.Message);
+            return;
+        }
+
+        var (config, _) = await _store.LoadAsync();
+        if (config is not null)
+        {
+            config.GoogleDrive.AccountEmail = string.Empty;
+            config.GoogleDrive.Upload.FolderId = string.Empty;
+            await _store.SaveAsync(config);
+        }
+
+        _confirmedUpload.FolderId = string.Empty;
+        ConnectedAccount = string.Empty;
+        HasConnectionResult = false;
+        RefreshTokenState();
+        RefreshUploadStatus();
+        await AuthorizeAsync();
+    }
+
+    private bool CanSwitchAccount() => CanEdit() && IsOAuthSelected;
 
     /// <summary>Grava o formulário e testa a credencial e a pasta.</summary>
     [RelayCommand(CanExecute = nameof(CanEdit))]
@@ -407,13 +493,7 @@ public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
             "Salvando e testando a conexão com o Google Drive...",
             async () =>
             {
-                var result = await _cloud.TestConnectionAsync();
-                var message = result.IsValid
-                    ? "Conectado como " + result.AccountEmail + "."
-                    : string.IsNullOrWhiteSpace(result.ErrorMessage)
-                        ? "A conexão com o Google Drive falhou."
-                        : result.ErrorMessage;
-                return (result.IsValid, message);
+                return await TestAndRememberAccountAsync();
             });
     }
 
@@ -460,8 +540,22 @@ public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
                 return false;
             }
 
+            var credentialChanged = IsOAuthSelected
+                && _savedCredentialsPath.Length > 0
+                && !string.Equals(_savedCredentialsPath.Trim(), CredentialsFilePath.Trim(), StringComparison.OrdinalIgnoreCase);
             config.GoogleDrive.AuthType = SelectedAuthType.Value;
             config.GoogleDrive.CredentialsFilePath = CredentialsFilePath.Trim();
+            if (credentialChanged)
+            {
+                // A autorização gravada é do JSON anterior (outro projeto ou outra conta) e não serve mais.
+                RefreshTokenState();
+                if (HasOAuthToken)
+                    await _cloud.SignOutAsync();
+                config.GoogleDrive.AccountEmail = string.Empty;
+                config.GoogleDrive.Upload.FolderId = string.Empty;
+                _confirmedUpload.FolderId = string.Empty;
+                ConnectedAccount = string.Empty;
+            }
             config.GoogleDrive.TargetFolderId = GoogleDriveFolderReference.ExtractFolderId(TargetFolderId);
             TargetFolderId = config.GoogleDrive.TargetFolderId;
             var previousUpload = Copy(_confirmedUpload);
@@ -473,7 +567,7 @@ public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
             }
 
             config.GoogleDrive.Upload = ToDto(CurrentUpload());
-            if (!SameFolderName(config.GoogleDrive.TargetFolderId, _savedTargetFolderId))
+            if (credentialChanged || !SameFolderName(config.GoogleDrive.TargetFolderId, _savedTargetFolderId))
                 config.GoogleDrive.Upload.FolderId = string.Empty;
             var saved = await _store.SaveAsync(config);
             if (!saved.Success)
@@ -484,8 +578,11 @@ public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
 
             _confirmedUpload = FromDto(config.GoogleDrive.Upload);
             _savedTargetFolderId = config.GoogleDrive.TargetFolderId;
+            _savedCredentialsPath = config.GoogleDrive.CredentialsFilePath;
             HasLoaded = true;
             RefreshTokenState();
+            if (credentialChanged)
+                _activity.Info("Credencial trocada: a autorização anterior foi descartada. Clique em Autorizar no navegador e escolha a conta.");
             if (CanQueryDrive && !await EnsureUploadFolderAsync(previousUpload))
                 return false;
 
@@ -643,7 +740,11 @@ public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
 
     partial void OnConnectionDetailChanged(string value) => NotifyStatus();
 
-    partial void OnHasOAuthTokenChanged(bool value) => NotifyStatus();
+    partial void OnHasOAuthTokenChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ConnectedAccountText));
+        NotifyStatus();
+    }
 
     partial void OnUseManualKeyChanged(bool value)
     {
@@ -664,6 +765,7 @@ public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
         OnPropertyChanged(nameof(AuthHelp));
         NotifyStatus();
         AuthorizeCommand.NotifyCanExecuteChanged();
+        SwitchAccountCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnTargetFolderIdChanged(string value)
@@ -689,6 +791,7 @@ public partial class CloudConfigViewModel : ObservableObject, IUnsavedChanges
         PickCredentialsCommand.NotifyCanExecuteChanged();
         AuthorizeCommand.NotifyCanExecuteChanged();
         TestConnectionCommand.NotifyCanExecuteChanged();
+        SwitchAccountCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnCredentialsFilePathChanged(string value)

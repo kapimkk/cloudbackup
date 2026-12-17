@@ -2,6 +2,8 @@ CloudBackup Portable — tudo fica nesta pasta (config.json, credentials, tokens
 Duplo clique em CloudBackup.exe no Windows, ou ./CloudBackup no Linux. Não há tela de login.
 
 A tela Início mostra os 3 passos: 1. Google Drive (conta e pasta), 2. Backups (o que copiar), 3. Agendamento (quando copiar).
+Para usar outra conta Google: 1. Google Drive > cole a pasta da conta nova > Trocar conta Google.
+A autorização fica em tokens/ desta pasta; copiar só o JSON não troca a conta.
 Em 1. Google Drive, a Configuração de envio é obrigatória: o nome da pasta que o CloudBackup cria no Drive
 para guardar tudo o que envia (com subpastas opcionais por computador, tipo, backup e mês).
 Tudo é preenchido pela tela: conta Google (arquivo ou campos colados), senhas, programas de banco e modelos de comando.

@@ -32,4 +32,11 @@ public interface ICloudStorageService
     /// Autoriza a conta configurada. No OAuth da interface, pode abrir o navegador.
     /// </summary>
     Task<(bool Success, string Message)> AuthorizeAccountAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Esquece a conta Google autorizada neste computador (apaga o token OAuth da pasta tokens),
+    /// para a próxima autorização perguntar qual conta usar.
+    /// </summary>
+    Task<(bool Success, string Message)> SignOutAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult((false, "Este destino não tem conta para desconectar."));
 }

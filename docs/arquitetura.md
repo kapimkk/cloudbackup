@@ -145,7 +145,9 @@ No Linux, `CrontabDocument` marca a linha com `# CloudBackupPortable_ManagedTask
 4. `GoogleDriveStorageService` envia o arquivo em upload resumível. Só depois da confirmação a cópia local sai, se `KeepLocalCopy` for falso, e a retenção roda. Erro de retenção vira aviso.
 5. O `finally` apaga a pasta temp, também em erro e cancelamento.
 
-A autenticação usa `CredentialFactory` para conta de serviço e `GoogleWebAuthorizationBroker` com `FileDataStore` em `tokens/` para OAuth. O escopo é `DriveService.ScopeConstants.Drive`. No `--run`, a ausência de refresh token encerra a tarefa na hora, sem esperar um navegador.
+A autenticação usa `CredentialFactory` para conta de serviço e, no OAuth, `GoogleAuthorizationCodeFlow` com `Prompt = "select_account consent"` (o Google sempre pergunta a conta e devolve refresh token novo), `AuthorizationCodeInstalledApp` com `LocalServerCodeReceiver` e `FileDataStore` em `tokens/`. `ForgetOAuthTokenAsync` limpa `tokens/`; `ICloudStorageService.SignOutAsync` expõe isso para a tela.
+
+**Trocar conta Google** (`CloudConfigViewModel.SwitchAccountAsync`) confirma, chama `SignOutAsync`, zera `googleDrive.accountEmail` e `upload.folderId` (a pasta de envio era da conta anterior) e roda a autorização, que em seguida chama `TestConnectionAsync` e grava o e-mail confirmado em `googleDrive.accountEmail` (só para mostrar). Gravar o formulário com outro arquivo de credencial OAuth faz o mesmo descarte, porque o token só vale para o cliente que o emitiu. No teste de conexão, 404 ou 403 ao ler a pasta de destino vira `FolderNotVisible`, com o e-mail da conta conectada e o caminho para trocar de conta; em outros pontos, um 404 do Drive também explica que a pasta pode ser de outra conta. O escopo é `DriveService.ScopeConstants.Drive`. No `--run`, a ausência de refresh token encerra a tarefa na hora, sem esperar um navegador.
 
 `CompressionService` usa `ZipArchive` com `CompressionLevel.Optimal` e cópia em blocos de 81920 bytes. Abre a origem com `FileShare.ReadWrite`. Arquivo bloqueado vira aviso e segue. Reparse point não é seguido, para não entrar em laço.
 

@@ -133,6 +133,15 @@ public partial class HelpViewModel : ObservableObject
             "Clique em Autorizar no navegador, entre com sua conta e permita o acesso.",
             "Clique em Testar conexão. A mensagem verde confirma que está tudo certo."),
 
+        new("Trocar de conta Google",
+            "Para mandar os backups para outro Gmail, ou quando o Drive responde 404.",
+            "IconCloud", AppSection.GoogleDrive, "Abrir Google Drive",
+            "Abra 1. Google Drive. Em 3., cole o link ou o ID de uma pasta da conta nova (ou compartilhada com ela).",
+            "Em 5., clique em Trocar conta Google e confirme. O navegador abre pedindo para escolher a conta: escolha a nova e permita o acesso.",
+            "O programa testa sozinho e mostra Conta Google conectada com o e-mail novo.",
+            "Se aparecer que a conta não encontra a pasta, a pasta é de outra conta: troque a pasta em 3. ou compartilhe-a com a conta conectada.",
+            "Copiar só o arquivo JSON para outro computador não troca a conta: use Trocar conta Google em cada computador."),
+
         new("Organizar os envios em pastas",
             "Tudo o que o CloudBackup envia fica dentro de uma pasta sua, com subpastas opcionais.",
             "IconCloudUpload", AppSection.GoogleDrive, "Abrir Configuração de envio",

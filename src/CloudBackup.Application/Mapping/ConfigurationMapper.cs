@@ -126,6 +126,7 @@ public static class ConfigurationMapper
             AuthType = settings.AuthType,
             CredentialsFilePath = settings.CredentialsFilePath,
             TargetFolderId = settings.TargetFolderId,
+            AccountEmail = settings.AccountEmail ?? string.Empty,
             Upload = new UploadSettingsDto
             {
                 FolderName = settings.Upload?.FolderName ?? string.Empty,
@@ -223,6 +224,7 @@ public static class ConfigurationMapper
             AuthType = dto.AuthType,
             CredentialsFilePath = dto.CredentialsFilePath?.Trim() ?? string.Empty,
             TargetFolderId = dto.TargetFolderId?.Trim() ?? string.Empty,
+            AccountEmail = dto.AccountEmail?.Trim() ?? string.Empty,
             Upload = new UploadSettings
             {
                 FolderName = dto.Upload?.FolderName?.Trim() ?? string.Empty,

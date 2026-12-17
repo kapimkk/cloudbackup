@@ -14,6 +14,9 @@ public sealed class GoogleDriveSettingsDto
     /// <summary>Identificador da pasta de destino.</summary>
     public string TargetFolderId { get; set; } = string.Empty;
 
+    /// <summary>Conta Google confirmada no último teste.</summary>
+    public string AccountEmail { get; set; } = string.Empty;
+
     /// <summary>Configuração de envio.</summary>
     public UploadSettingsDto Upload { get; set; } = new();
 }

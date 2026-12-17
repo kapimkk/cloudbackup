@@ -2,6 +2,16 @@
 
 Cada push na `main` gera uma versão (número automático). Para escrever a nota de uma versão, crie a seção `## [X.Y.Z]` com o número que ela vai receber; sem seção, a nota lista os commits desde a versão anterior.
 
+## [1.4.5]
+
+Trocar de conta Google ficou fácil.
+
+- Botão **Trocar conta Google** em 1. Google Drive: desconecta a conta deste computador, abre o navegador **sempre pedindo para escolher a conta**, testa a conexão e mostra a conta conectada. A pasta dos backups é procurada ou criada de novo na conta nova.
+- **Conta Google conectada: e-mail** fica visível no bloco 5, para saber em qual conta os backups estão indo.
+- O **404** ao testar a pasta agora explica o motivo: a conta conectada (com o e-mail) não enxerga a pasta, que é de outra conta ou não foi compartilhada, e indica o Trocar conta Google. Antes aparecia só "O Google Drive respondeu 404".
+- Escolher outro arquivo JSON de credencial descarta a autorização antiga, que só valia para o JSON anterior.
+- Causa do caso relatado: copiar o JSON e trocar o ID da pasta não trocava a conta, porque a autorização da conta antiga continuava em `tokens/` e o Autorizar no navegador a reaproveitava sem perguntar.
+
 ## [1.4.4]
 
 Para saber, sem abrir o log, se o Agendador rodou o backup.

@@ -10,6 +10,32 @@ namespace CloudBackup.Tests.GoogleDrive;
 public sealed class GoogleDriveAuthProviderTests : TempWorkspace
 {
     [Fact]
+    public async Task Forgetting_the_account_removes_the_saved_token()
+    {
+        Directory.CreateDirectory(Paths.TokensDirectory);
+        var token = Path.Combine(Paths.TokensDirectory, "Google.Apis.Auth.OAuth2.Responses.TokenResponse-" + GoogleDriveAuthProvider.OAuthUserId);
+        await File.WriteAllTextAsync(token, "{\"refresh_token\":\"x\"}");
+        var provider = new GoogleDriveAuthProvider(Paths, new RecordingLogger());
+
+        await provider.ForgetOAuthTokenAsync();
+
+        Assert.False(File.Exists(token));
+        await provider.ForgetOAuthTokenAsync();
+    }
+
+    [Fact]
+    public void Folder_not_found_names_the_connected_account_and_the_way_out()
+    {
+        var oauth = GoogleDriveStorageService.FolderNotVisible("antiga@gmail.com", "pasta123", AuthType.OAuthDesktop);
+        var service = GoogleDriveStorageService.FolderNotVisible("robo@projeto.iam.gserviceaccount.com", "pasta123", AuthType.ServiceAccount);
+
+        Assert.Contains("antiga@gmail.com", oauth, StringComparison.Ordinal);
+        Assert.Contains("pasta123", oauth, StringComparison.Ordinal);
+        Assert.Contains("Trocar conta Google", oauth, StringComparison.Ordinal);
+        Assert.Contains("Compartilhe", service, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Relative_credential_path_stays_inside_the_portable_root()
     {
         var resolved = PortableCredentialPath.Resolve(Root, "credentials/service-account.json");

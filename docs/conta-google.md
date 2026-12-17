@@ -27,7 +27,21 @@ Um link `https://drive.google.com/drive/u/0/folders/...` ou `https://drive.googl
 4. Em **2. Credencial**, escolha o JSON ou cole Client ID e Client secret. Em **3.**, cole o link ou o ID da pasta. Em **4.**, digite o nome da pasta dos backups.
 5. Clique em **Autorizar no navegador** e depois em **Testar conexão**.
 
-O token fica em `tokens/`. O `--run` só funciona depois dessa autorização. Sem token, a mensagem é `OAuth token not found. Open the application in GUI mode once to authorize your Google account.`
+Ao autorizar, o Google sempre mostra a lista de contas, para você escolher a certa. Depois disso o programa testa a conexão sozinho e mostra **Conta Google conectada: e-mail** no bloco 5.
+
+O token fica em `tokens/`. O `--run` só funciona depois dessa autorização.
+
+### Trocar de conta Google
+
+Para enviar para outra conta (outro Gmail, ou outro computador que estava com a conta errada):
+
+1. Em **3.**, cole o link ou o ID de uma pasta **da conta nova** (ou compartilhada com ela).
+2. Em **5.**, clique em **Trocar conta Google** e confirme. O programa apaga a autorização deste computador, abre o navegador e você escolhe a conta nova.
+3. O programa testa a conexão e mostra a conta conectada. A pasta dos backups (bloco 4) é procurada ou criada de novo na conta nova; se já existir uma com o mesmo nome, ele pergunta se deve usá-la.
+
+Seus backups e o agendamento continuam iguais. Escolher outro arquivo JSON de credencial também descarta a autorização anterior (ela só vale para o JSON com que foi feita): basta clicar em **Autorizar no navegador** de novo.
+
+**"O Google Drive respondeu 404" / "não encontra a pasta":** a conta conectada não enxerga a pasta do bloco 3. A pasta é de outra conta ou não foi compartilhada com ela. A mensagem diz qual conta está conectada; use **Trocar conta Google** ou compartilhe a pasta com essa conta. Copiar só o JSON e o ID da pasta para outro computador não troca a conta: a autorização fica em `tokens/` de cada pasta portátil. Sem token, a mensagem é `OAuth token not found. Open the application in GUI mode once to authorize your Google account.`
 
 ### Chave de conta de serviço desativada
 

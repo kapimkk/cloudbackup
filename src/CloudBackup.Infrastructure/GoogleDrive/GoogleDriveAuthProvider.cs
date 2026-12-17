@@ -4,6 +4,7 @@ using CloudBackup.Domain.Enums;
 using CloudBackup.Domain.Exceptions;
 using CloudBackup.Infrastructure.Portability;
 using Google.Apis.Auth.OAuth2;
+using Google.Apis.Auth.OAuth2.Flows;
 using Google.Apis.Auth.OAuth2.Responses;
 using Google.Apis.Drive.v3;
 using Google.Apis.Http;
@@ -99,13 +100,17 @@ public sealed class GoogleDriveAuthProvider(PortablePaths paths, ILoggerService 
                 bufferSize: 4096,
                 FileOptions.Asynchronous);
             var secrets = GoogleClientSecrets.FromStream(stream).Secrets;
-            return await GoogleWebAuthorizationBroker.AuthorizeAsync(
-                    secrets,
-                    [DriveService.ScopeConstants.Drive],
-                    OAuthUserId,
-                    cancellationToken,
-                    store)
-                .ConfigureAwait(false);
+            // select_account: o Google sempre mostra a lista de contas, em vez de entrar direto
+            // na conta já aberta no navegador. consent: devolve um refresh token novo.
+            var flow = new GoogleAuthorizationCodeFlow(new GoogleAuthorizationCodeFlow.Initializer
+            {
+                ClientSecrets = secrets,
+                Scopes = [DriveService.ScopeConstants.Drive],
+                DataStore = store,
+                Prompt = "select_account consent"
+            });
+            var installed = new AuthorizationCodeInstalledApp(flow, new LocalServerCodeReceiver());
+            return await installed.AuthorizeAsync(OAuthUserId, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -124,6 +129,17 @@ public sealed class GoogleDriveAuthProvider(PortablePaths paths, ILoggerService 
             throw new BackupExecutionException(
                 "Não foi possível autorizar a conta Google. Confira o client_secret.json e conclua o login no navegador.");
         }
+    }
+
+    /// <inheritdoc />
+    public async Task ForgetOAuthTokenAsync(CancellationToken cancellationToken = default)
+    {
+        if (!Directory.Exists(TokensDirectory))
+            return;
+
+        await new FileDataStore(TokensDirectory, fullPath: true).ClearAsync().ConfigureAwait(false);
+        await logger.LogInformationAsync("Autorização da conta Google removida deste computador (pasta tokens).", cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private static async Task<bool> HasRefreshTokenAsync(FileDataStore store)

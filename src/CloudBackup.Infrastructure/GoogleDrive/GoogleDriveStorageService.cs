@@ -149,11 +149,19 @@ public sealed class GoogleDriveStorageService(
                 var folderRequest = service.Files.Get(settings.TargetFolderId.Trim());
                 folderRequest.SupportsAllDrives = true;
                 folderRequest.Fields = "id,name,mimeType,capabilities(canAddChildren)";
-                var folder = await GoogleApiRetry.ExecuteAsync(
-                        () => folderRequest.ExecuteAsync(cancellationToken),
-                        logger,
-                        cancellationToken)
-                    .ConfigureAwait(false);
+                Google.Apis.Drive.v3.Data.File folder;
+                try
+                {
+                    folder = await GoogleApiRetry.ExecuteAsync(
+                            () => folderRequest.ExecuteAsync(cancellationToken),
+                            logger,
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                catch (GoogleApiException exception) when (exception.HttpStatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.Forbidden)
+                {
+                    return (false, email, FolderNotVisible(email, settings.TargetFolderId.Trim(), settings.AuthType));
+                }
 
                 if (!string.Equals(folder.MimeType, FolderMimeType, StringComparison.Ordinal))
                 {
@@ -182,6 +190,20 @@ public sealed class GoogleDriveStorageService(
             await logger.LogErrorAsync("Teste de conexão com o Google Drive falhou. " + message, cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
             return (false, string.Empty, message);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<(bool Success, string Message)> SignOutAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await authProvider.ForgetOAuthTokenAsync(cancellationToken).ConfigureAwait(false);
+            return (true, "Conta Google desconectada deste computador.");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return (false, "Não foi possível apagar a autorização na pasta tokens: " + exception.Message);
         }
     }
 
@@ -734,8 +756,27 @@ public sealed class GoogleDriveStorageService(
         return trimmed.Length <= 120 ? trimmed : trimmed[..120];
     }
 
+    /// <summary>
+    /// 404 na pasta de destino quase sempre é conta errada: a pasta é de outra conta Google
+    /// ou não foi compartilhada com a conta conectada.
+    /// </summary>
+    public static string FolderNotVisible(string email, string folderId, AuthType authType)
+    {
+        var who = string.IsNullOrWhiteSpace(email) ? "A conta conectada" : "A conta conectada (" + email + ")";
+        return authType == AuthType.ServiceAccount
+            ? who + " não encontra a pasta do Drive " + folderId + ". Compartilhe essa pasta com o e-mail da conta de serviço como Editor, ou confira o ID da pasta."
+            : who + " não encontra a pasta do Drive " + folderId + ". A pasta é de outra conta Google ou não foi compartilhada com ela. "
+                + "Para usar a conta dona da pasta, clique em Trocar conta Google em 1. Google Drive.";
+    }
+
     private static string DescribeFailure(Exception exception)
     {
+        if (exception is GoogleApiException { HttpStatusCode: System.Net.HttpStatusCode.NotFound })
+        {
+            return "O Google Drive respondeu 404 (não encontrado): a pasta configurada não existe ou é de outra conta Google. "
+                + "Em 1. Google Drive, confira a pasta ou clique em Trocar conta Google.";
+        }
+
         if (exception is GoogleApiException google)
         {
             return $"O Google Drive respondeu {(int)google.HttpStatusCode}.";

@@ -154,6 +154,8 @@
           <TextBlock Classes="step-title" Text="5. Conectar e conferir"/>
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="Os botões abaixo salvam o formulário antes de falar com o Google."/>
+          <TextBlock Text="{Binding ConnectedAccountText}" FontWeight="SemiBold" TextWrapping="Wrap"
+                     IsVisible="{Binding IsOAuthSelected}"/>
           <WrapPanel Orientation="Horizontal">
             <Button Classes="primary"
                     Margin="0,0,8,8"
@@ -168,6 +170,11 @@
             <Button Margin="0,0,8,8"
                     Content="Só salvar"
                     Command="{Binding SaveCommand}"/>
+            <Button Margin="0,0,8,8"
+                    Content="Trocar conta Google"
+                    Command="{Binding SwitchAccountCommand}"
+                    IsVisible="{Binding IsOAuthSelected}"
+                    ToolTip.Tip="Desconecta a conta atual deste computador e abre o navegador para escolher outra conta."/>
           </WrapPanel>
         </StackPanel>
       </Border>

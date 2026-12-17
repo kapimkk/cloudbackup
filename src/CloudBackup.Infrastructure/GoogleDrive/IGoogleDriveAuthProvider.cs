@@ -19,4 +19,7 @@ public interface IGoogleDriveAuthProvider
         CloudBackup.Domain.Configuration.GoogleDriveSettings settings,
         bool allowInteractive,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Apaga o token OAuth gravado em <see cref="TokensDirectory"/>.</summary>
+    Task ForgetOAuthTokenAsync(CancellationToken cancellationToken = default);
 }

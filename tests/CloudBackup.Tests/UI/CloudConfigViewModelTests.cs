@@ -147,6 +147,105 @@ public sealed class CloudConfigViewModelTests : IDisposable
         Assert.True(viewModel.IsReady);
     }
 
+    private static string FakeClient(string id) =>
+        "{\"installed\":{\"client_id\":\"" + id + "-teste.apps.googleusercontent.com\",\"client_secret\":\"segredo-falso\",\"redirect_uris\":[\"http://localhost\"]}}";
+
+    private async Task<(CloudConfigViewModel ViewModel, MemoryConfiguration Store, RecordingCloud Cloud, UiActivity Activity, IdleDesktop Desktop)> OAuthFormAsync(int choice = 0)
+    {
+        var credentials = Path.Combine(_root, "credentials");
+        Directory.CreateDirectory(credentials);
+        await File.WriteAllTextAsync(Path.Combine(credentials, "client_secret_111.json"), FakeClient("111"));
+        await File.WriteAllTextAsync(Path.Combine(credentials, "client_secret_222.json"), FakeClient("222"));
+        var tokens = Path.Combine(_root, "tokens");
+        Directory.CreateDirectory(tokens);
+        await File.WriteAllTextAsync(Path.Combine(tokens, "token"), "{}");
+
+        var store = new MemoryConfiguration();
+        store.Config.GoogleDrive.AuthType = AuthType.OAuthDesktop;
+        store.Config.GoogleDrive.CredentialsFilePath = "credentials/client_secret_111.json";
+        store.Config.GoogleDrive.TargetFolderId = "pastaContaNova";
+        store.Config.GoogleDrive.AccountEmail = "antiga@gmail.com";
+        store.Config.GoogleDrive.Upload.FolderName = "Backups";
+        store.Config.GoogleDrive.Upload.FolderId = "pastaDaContaAntiga";
+        var cloud = new RecordingCloud(store, tokens);
+        var activity = new UiActivity();
+        var desktop = new IdleDesktop { Choice = choice };
+        var viewModel = new CloudConfigViewModel(new ConfigSectionStore(store, store), desktop, new PortablePaths(_root), cloud, activity);
+        await viewModel.LoadAsync();
+        return (viewModel, store, cloud, activity, desktop);
+    }
+
+    [Fact]
+    public async Task Switch_account_signs_out_asks_for_the_account_and_shows_the_new_one()
+    {
+        var (viewModel, store, cloud, activity, desktop) = await OAuthFormAsync(choice: 0);
+        Assert.Contains("antiga@gmail.com", viewModel.ConnectedAccountText, StringComparison.Ordinal);
+        cloud.Email = "nova@gmail.com";
+
+        await viewModel.SwitchAccountCommand.ExecuteAsync(null);
+
+        Assert.Contains("antiga@gmail.com", Assert.Single(desktop.Questions), StringComparison.Ordinal);
+        Assert.Equal(1, cloud.SignOuts);
+        Assert.Equal(1, cloud.AuthorizeCalls);
+        Assert.Equal(1, cloud.TestCalls);
+        Assert.False(activity.IsError, activity.Message);
+        Assert.Equal("nova@gmail.com", store.Config.GoogleDrive.AccountEmail);
+        Assert.Equal(string.Empty, store.Config.GoogleDrive.Upload.FolderId);
+        Assert.Contains("nova@gmail.com", viewModel.ConnectedAccountText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Cancelled_switch_keeps_the_current_account()
+    {
+        var (viewModel, store, cloud, _, _) = await OAuthFormAsync(choice: 1);
+
+        await viewModel.SwitchAccountCommand.ExecuteAsync(null);
+
+        Assert.Equal(0, cloud.SignOuts);
+        Assert.Equal(0, cloud.AuthorizeCalls);
+        Assert.Equal("antiga@gmail.com", store.Config.GoogleDrive.AccountEmail);
+        Assert.Equal("pastaDaContaAntiga", store.Config.GoogleDrive.Upload.FolderId);
+    }
+
+    [Fact]
+    public async Task Wrong_account_after_authorizing_is_reported_with_the_account_email()
+    {
+        var (viewModel, _, cloud, activity, _) = await OAuthFormAsync();
+        cloud.FolderError = "A conta conectada (antiga@gmail.com) não encontra a pasta do Drive pastaContaNova. Clique em Trocar conta Google.";
+
+        await viewModel.AuthorizeCommand.ExecuteAsync(null);
+
+        Assert.True(activity.IsError);
+        Assert.Contains("Trocar conta Google", activity.Message, StringComparison.Ordinal);
+        Assert.False(viewModel.IsReady);
+    }
+
+    [Fact]
+    public async Task Choosing_another_credential_json_discards_the_old_authorization()
+    {
+        var (viewModel, store, cloud, _, _) = await OAuthFormAsync();
+        viewModel.CredentialsFilePath = "credentials/client_secret_222.json";
+
+        await viewModel.SaveCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, cloud.SignOuts);
+        Assert.Equal(string.Empty, store.Config.GoogleDrive.AccountEmail);
+        Assert.Equal(string.Empty, store.Config.GoogleDrive.Upload.FolderId);
+        Assert.False(viewModel.HasOAuthToken);
+        Assert.Contains("autorizar", viewModel.AccountStatus, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Saving_with_the_same_credential_keeps_the_authorization()
+    {
+        var (viewModel, _, cloud, _, _) = await OAuthFormAsync();
+
+        await viewModel.SaveCommand.ExecuteAsync(null);
+
+        Assert.Equal(0, cloud.SignOuts);
+        Assert.True(viewModel.HasOAuthToken);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_root))
@@ -167,6 +266,7 @@ public sealed class CloudConfigViewModelTests : IDisposable
             Config.GoogleDrive.AuthType = config.GoogleDrive.AuthType;
             Config.GoogleDrive.CredentialsFilePath = config.GoogleDrive.CredentialsFilePath;
             Config.GoogleDrive.TargetFolderId = config.GoogleDrive.TargetFolderId;
+            Config.GoogleDrive.AccountEmail = config.GoogleDrive.AccountEmail;
             Config.GoogleDrive.Upload = new UploadSettingsDto
             {
                 FolderName = config.GoogleDrive.Upload.FolderName,
@@ -181,9 +281,23 @@ public sealed class CloudConfigViewModelTests : IDisposable
         }
     }
 
-    private sealed class RecordingCloud(MemoryConfiguration store) : ICloudStorageService
+    private sealed class RecordingCloud(MemoryConfiguration store, string? tokens = null) : ICloudStorageService
     {
         public int TestCalls { get; private set; }
+
+        public int SignOuts { get; private set; }
+
+        public string Email { get; set; } = "pessoa@gmail.com";
+
+        public string? FolderError { get; set; }
+
+        public Task<(bool Success, string Message)> SignOutAsync(CancellationToken cancellationToken = default)
+        {
+            SignOuts++;
+            if (tokens is not null && Directory.Exists(tokens))
+                Directory.Delete(tokens, recursive: true);
+            return Task.FromResult((true, "desconectada"));
+        }
 
         public int AuthorizeCalls { get; private set; }
 
@@ -199,12 +313,20 @@ public sealed class CloudConfigViewModelTests : IDisposable
             if (string.IsNullOrWhiteSpace(store.Config.GoogleDrive.CredentialsFilePath))
                 return Task.FromResult((false, string.Empty, "O caminho do arquivo de credenciais do Google Drive não foi informado."));
 
-            return Task.FromResult((true, "pessoa@gmail.com", string.Empty));
+            return FolderError is null
+                ? Task.FromResult((true, Email, string.Empty))
+                : Task.FromResult((false, Email, FolderError));
         }
 
         public Task<(bool Success, string Message)> AuthorizeAccountAsync(CancellationToken cancellationToken = default)
         {
             AuthorizeCalls++;
+            if (tokens is not null)
+            {
+                Directory.CreateDirectory(tokens);
+                File.WriteAllText(Path.Combine(tokens, "token"), "{}");
+            }
+
             return Task.FromResult((true, "autorizado"));
         }
     }
