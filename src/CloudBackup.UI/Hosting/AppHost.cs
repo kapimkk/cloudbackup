@@ -13,6 +13,7 @@ using CloudBackup.Infrastructure.Cleanup;
 using CloudBackup.Infrastructure.Logging;
 using CloudBackup.Infrastructure.Notifications;
 using CloudBackup.Infrastructure.Portability;
+using CloudBackup.Infrastructure.Security;
 using CloudBackup.Infrastructure.Processes;
 using CloudBackup.Infrastructure.Scheduling;
 using CloudBackup.UI.Services;
@@ -44,6 +45,10 @@ internal static class AppHost
         var services = new ServiceCollection();
         services.AddSingleton(Startup);
         services.AddSingleton<PortablePaths>();
+        services.AddSingleton<IMachineKeyStore>(new MachineKeyStore());
+        services.AddSingleton(provider => new SecretVault(
+            provider.GetRequiredService<PortablePaths>().CredentialsDirectory,
+            provider.GetRequiredService<IMachineKeyStore>()));
         services.AddSingleton<IScheduledRunJournal, ScheduledRunJournal>();
         services.AddSingleton<FileLoggerService>();
 
@@ -80,6 +85,7 @@ internal static class AppHost
             provider.GetRequiredService<ILoggerService>()));
         services.AddSingleton<SystemNotifier>();
         services.AddSingleton<IDatabaseDiscoveryService, DatabaseDiscoveryService>();
+        services.AddSingleton<IDatabaseRestoreService, PostgresRestoreService>();
         services.AddSingleton<IDriveDeskService, DriveDeskService>();
         services.AddSingleton<OAuthBrowserChoice>();
         services.AddSingleton<IGoogleDriveAuthProvider, GoogleDriveAuthProvider>();
@@ -98,6 +104,8 @@ internal static class AppHost
         {
             services.AddSingleton<UiActivity>();
             services.AddSingleton<IDesktopInteraction, AvaloniaDesktopInteraction>();
+            services.AddSingleton<VaultDialogs>();
+            services.AddSingleton<IVaultDialogs>(provider => provider.GetRequiredService<VaultDialogs>());
             services.AddSingleton<ConfigSectionStore>();
             services.AddSingleton<EngineCatalog>();
             services.AddSingleton<LogsViewModel>();
@@ -112,6 +120,7 @@ internal static class AppHost
             services.AddSingleton<HelpViewModel>();
             services.AddSingleton<UpdateViewModel>();
             services.AddSingleton<RestoreViewModel>();
+            services.AddSingleton<DbRestoreViewModel>();
             services.AddSingleton<LogCleanupViewModel>();
             services.AddSingleton<MainWindowViewModel>();
         }
@@ -121,6 +130,19 @@ internal static class AppHost
             ValidateOnBuild = true,
             ValidateScopes = true
         });
+
+        // O cofre é do processo: arquivos protegidos são lidos por ele em qualquer serviço.
+        // Neste computador já desbloqueado, abre sem pedir a senha mestra.
+        var vault = _services.GetRequiredService<SecretVault>();
+        SecretVault.Current = vault;
+        try
+        {
+            vault.TryUnlockFromMachine();
+        }
+        catch (CloudBackup.Domain.Exceptions.BackupExecutionException)
+        {
+            // cofre.json danificado: a janela mostra o problema na tela de desbloqueio.
+        }
     }
 
     /// <summary>

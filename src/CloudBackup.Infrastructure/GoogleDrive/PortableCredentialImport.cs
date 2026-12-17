@@ -34,6 +34,10 @@ public static class PortableCredentialImport
         if (!SamePath(sourceFull, destinationFull))
             File.Copy(sourceFull, destinationFull, overwrite: true);
 
+        // Dentro da pasta portátil a credencial fica cifrada pelo cofre (o original escolhido não é alterado).
+        if (CloudBackup.Infrastructure.Security.SecretVault.Current is { IsUnlocked: true } vault)
+            CloudBackup.Infrastructure.Security.SecureFile.EncryptInPlace(destinationFull, vault);
+
         return ToConfiguredPath(root, destinationFull);
     }
 

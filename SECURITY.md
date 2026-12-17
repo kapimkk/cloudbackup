@@ -29,6 +29,10 @@ A release usa só o `GITHUB_TOKEN` automático. Para assinar o executável no CI
 - `CODESIGN_PFX_BASE64`: o certificado `.pfx` em Base64 (`[Convert]::ToBase64String([IO.File]::ReadAllBytes("cert.pfx"))`);
 - `CODESIGN_PASSWORD`: a senha do `.pfx`.
 
+## Dados sensíveis na pasta do programa
+
+`tokens/`, `credentials/` e as senhas de banco do `config.json` são cifrados com AES-256-GCM por uma chave aleatória, protegida pela senha mestra (PBKDF2-HMAC-SHA256, 600.000 iterações). Cada computador guarda essa chave protegida pelo usuário (DPAPI no Windows, arquivo `0600` no Linux) depois que a senha é digitada uma vez. Detalhes em `docs/arquitetura.md`, seção *Cofre*.
+
 ## Atualizações
 
 O programa só baixa pacotes de endereços `https` do GitHub deste repositório, confere o SHA-256 publicado e recusa o pacote se o hash faltar ou não bater. A troca de arquivos guarda uma cópia da versão anterior e a restaura em caso de falha.

@@ -36,5 +36,8 @@ public enum AppSection
     Help = 9,
 
     /// <summary>Atualizar o programa.</summary>
-    Update = 10
+    Update = 10,
+
+    /// <summary>Restaurar um backup num banco PostgreSQL.</summary>
+    DbRestore = 11
 }

@@ -12,7 +12,10 @@ public static class DatabaseToolLocator
             FindPostgres("pg_dump"),
             FindPostgres("psql"),
             FindMySql("mysqldump"),
-            FindMySql("mysql"));
+            FindMySql("mysql"))
+        {
+            PgRestorePath = FindPostgres("pg_restore")
+        };
     }
 
     /// <summary>
@@ -32,6 +35,7 @@ public static class DatabaseToolLocator
         var found = bare.ToLowerInvariant() switch
         {
             "pg_dump" => tools.PgDumpPath,
+            "pg_restore" => tools.PgRestorePath,
             "psql" => tools.PsqlPath,
             "mysqldump" => tools.MySqlDumpPath,
             "mysql" => tools.MySqlPath,
@@ -284,4 +288,8 @@ public static class DatabaseToolLocator
 }
 
 /// <summary>Caminhos absolutos encontrados, ou nulos.</summary>
-public sealed record DatabaseTools(string? PgDumpPath, string? PsqlPath, string? MySqlDumpPath, string? MySqlPath);
+public sealed record DatabaseTools(string? PgDumpPath, string? PsqlPath, string? MySqlDumpPath, string? MySqlPath)
+{
+    /// <summary>pg_restore, usado na restauração de dumps customizados.</summary>
+    public string? PgRestorePath { get; init; }
+}

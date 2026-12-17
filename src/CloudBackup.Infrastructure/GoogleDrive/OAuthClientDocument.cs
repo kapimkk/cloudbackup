@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CloudBackup.Domain.Exceptions;
+using CloudBackup.Infrastructure.Security;
 
 namespace CloudBackup.Infrastructure.GoogleDrive;
 
@@ -20,7 +21,7 @@ public static class OAuthClientDocument
             if (!File.Exists(path))
                 return null;
 
-            var root = JsonNode.Parse(File.ReadAllText(path));
+            var root = JsonNode.Parse(SecureFile.ReadAllText(path));
             var block = root?["installed"] ?? root?["web"];
             if (block is null)
                 return null;
@@ -30,7 +31,7 @@ public static class OAuthClientDocument
                 block["client_secret"]?.GetValue<string>() ?? string.Empty,
                 block["project_id"]?.GetValue<string>() ?? string.Empty);
         }
-        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException or InvalidOperationException or BackupExecutionException)
         {
             return null;
         }
@@ -65,7 +66,7 @@ public static class OAuthClientDocument
         var directory = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(directory))
             Directory.CreateDirectory(directory);
-        File.WriteAllText(path, document.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        SecureFile.WriteAllText(path, document.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
     }
 
     private static string ProjectFromClientId(string clientId)

@@ -29,7 +29,7 @@ public static class SecretProtector
             return plain ?? string.Empty;
 
         var data = Encoding.UTF8.GetBytes(plain);
-        return Prefix + Convert.ToBase64String(Transform(data, protect: true));
+        return Prefix + Convert.ToBase64String(Transform(data, Entropy, protect: true));
     }
 
     /// <summary>
@@ -50,7 +50,7 @@ public static class SecretProtector
         try
         {
             var data = Convert.FromBase64String(stored![Prefix.Length..]);
-            plain = Encoding.UTF8.GetString(Transform(data, protect: false));
+            plain = Encoding.UTF8.GetString(Transform(data, Entropy, protect: false));
             return true;
         }
         catch (Exception exception) when (exception is FormatException or Win32Exception or CryptographicFailure)
@@ -60,18 +60,43 @@ public static class SecretProtector
         }
     }
 
-    private static byte[] Transform(byte[] input, bool protect)
+    /// <summary>Cifra bytes para o usuário atual do Windows (DPAPI), com uma entropia própria do uso.</summary>
+    public static byte[] ProtectBytes(byte[] data, byte[] entropy)
+    {
+        if (!IsSupported)
+            throw new PlatformNotSupportedException("DPAPI só existe no Windows.");
+
+        return Transform(data, entropy, protect: true);
+    }
+
+    /// <summary>Decifra bytes cifrados por <see cref="ProtectBytes"/>; nulo quando não abre neste usuário.</summary>
+    public static byte[]? TryUnprotectBytes(byte[] data, byte[] entropy)
+    {
+        if (!IsSupported)
+            return null;
+
+        try
+        {
+            return Transform(data, entropy, protect: false);
+        }
+        catch (Exception exception) when (exception is Win32Exception or CryptographicFailure)
+        {
+            return null;
+        }
+    }
+
+    private static byte[] Transform(byte[] input, byte[] entropy, bool protect)
     {
         var inBlob = new DataBlob();
         var entropyBlob = new DataBlob();
         var outBlob = new DataBlob();
         var inHandle = GCHandle.Alloc(input, GCHandleType.Pinned);
-        var entropyHandle = GCHandle.Alloc(Entropy, GCHandleType.Pinned);
+        var entropyHandle = GCHandle.Alloc(entropy, GCHandleType.Pinned);
         try
         {
             inBlob.cbData = input.Length;
             inBlob.pbData = inHandle.AddrOfPinnedObject();
-            entropyBlob.cbData = Entropy.Length;
+            entropyBlob.cbData = entropy.Length;
             entropyBlob.pbData = entropyHandle.AddrOfPinnedObject();
             const int uiForbidden = 0x1;
             var ok = protect

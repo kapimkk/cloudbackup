@@ -71,7 +71,32 @@ No Linux, depois da gravação, o código tenta `0600`. Falha de permissão não
 
 `FileLoggerService` serializa as escritas com `SemaphoreSlim`. Cada linha é acrescentada a `logs/backup-YYYY-MM-DD.log` e a `logs/backup.log`. O arquivo diário muda sozinho quando a data local muda; os dias anteriores não são apagados nesta fase.
 
-`LogSanitizer` redige atribuições `password=`, `pwd=` e `senha=` antes da formatação. O orquestrador, além disso, simplesmente não envia usuário, senha, `extraArgs` nem o comando.
+`LogSanitizer` redige atribuições `password=`, `pwd=`, `senha=`, `pgpassword`, `client_secret`, `refresh_token`, `access_token`, `private_key` (também na forma JSON), cabeçalhos `Bearer` e tokens do Google (`ya29.`, `1//`) antes da formatação. O orquestrador, além disso, simplesmente não envia usuário, senha, `extraArgs` nem o comando.
+
+## Cofre (senha mestra)
+
+`SecretVault` (Infrastructure/Security) segue o desenho de *envelope encryption*:
+
+- **DEK:** 32 bytes de `RandomNumberGenerator`. Cifra os dados com AES-256-GCM (`AesGcm`): arquivo = `"CBV1"` + nonce 12 + tag 16 + cifra. Nonce aleatório por gravação; o número de gravações por chave fica muito abaixo do limite de 2^32 do NIST SP 800-38D para nonces aleatórios. O AAD é `cloudbackup-vault-v1|{id do cofre}|{finalidade}` (`arquivo` ou `senha`).
+- **KEK:** PBKDF2-HMAC-SHA256 (600.000 iterações, sal de 16 bytes) da senha mestra. Embrulha a DEK com AES-GCM; o AAD do embrulho amarra id, algoritmo e iterações, então adulterar o `cofre.json` impede abrir. Iterações abaixo de 100.000 são recusadas. `check` (HMAC da DEK) distingue senha errada de cofre danificado.
+- **Cache por máquina:** `IMachineKeyStore`/`MachineKeyStore` guarda a DEK fora da pasta: DPAPI `CurrentUser` com entropia própria no Windows, arquivo `0600` no Linux. `TryUnlockFromMachine` é chamado na subida (`AppHost`); a tarefa agendada usa `InteractiveToken`, então tem acesso ao DPAPI do usuário. `HeadlessRunner` sem o cofre aberto finaliza o diário como falha e notifica.
+- `SecureFile` lê e grava (atômico, via `.tmp`) com ou sem cifra e recusa gravar em claro quando o cofre existe e está trancado. `EncryptedFileDataStore` substitui o `FileDataStore` do Google com os mesmos nomes de arquivo e lê tokens antigos em claro. `VaultMigration` cifra `tokens/` e `credentials/` (menos `cofre.json`) e apaga os dados protegidos no "Esqueci a senha mestra".
+- `JsonConfigService` grava senhas como `cofre:` + base64 com o cofre aberto, converte `pasta:`/`dpapi:`/texto na leitura e apaga `senhas.key` quando não há mais `pasta:`. Gravar com o cofre trancado lança `ConfigurationException`.
+- Interface: `VaultDialogs.EnsureUnlockedAsync` roda no `OnOpened` da janela principal antes de carregar as telas. Sem cofre, a criação é obrigatória (ou fecha o programa).
+
+Referências: OWASP Password Storage Cheat Sheet (PBKDF2-HMAC-SHA256, 600.000 iterações), NIST SP 800-38D (GCM e limites de nonce), documentação do AWS Encryption SDK sobre limites de uso de chave simétrica.
+
+## Restaurar banco
+
+`IDatabaseRestoreService` (Domain) e `PostgresRestoreService` (Infrastructure):
+
+- `Inspect` reconhece o formato pelo conteúdo: `PGDMP` no início (custom), `ustar` no byte 257 (tar), texto (SQL) ou ZIP (lista as entradas de dump).
+- Programas: `psql`/`pg_dump` de Configurações, `pg_restore` ao lado deles, senão `DatabaseToolLocator`. Sempre `ArgumentList`, sem shell, com `PGPASSWORD`, `PGCONNECT_TIMEOUT=15` e `-w`.
+- Banco novo: `CREATE DATABASE "nome" TEMPLATE template0`. Banco existente: cópia `pg_dump -F c` em `backup/antes-de-restaurar/` antes (falhou, nada é alterado) e `--clean --if-exists`.
+- `pg_restore --no-owner --no-acl` e `--single-transaction` (ou `--exit-on-error`); SQL puro via `psql -X -v ON_ERROR_STOP=1 [--single-transaction] -f`.
+- Um banco criado pela restauração recebe `DROP DATABASE IF EXISTS` se ela falhar ou for cancelada. `Detail` mostra a linha FATAL/ERRO do PostgreSQL, sem a senha.
+- ZIP: a entrada escolhida é extraída para `temp/restauracao-{guid}/` com nome fixo (sem zip slip) e apagada no fim.
+- `DatabaseNames` valida (`^[A-Za-z_][A-Za-z0-9_-]*$`, até 63 bytes, sem bancos de sistema), cita com aspas e sugere um nome a partir do arquivo.
 
 ## Interface
 

@@ -26,6 +26,15 @@ public partial class MainWindow : Window
         if (DataContext is not MainWindowViewModel viewModel)
             return;
 
+        // Nada é carregado antes do cofre: com ele trancado, as senhas viriam vazias.
+        var gate = Hosting.AppHost.Services.GetRequiredService<VaultDialogs>();
+        if (!await gate.EnsureUnlockedAsync())
+        {
+            _closeConfirmed = true;
+            Close();
+            return;
+        }
+
         await viewModel.InitializeCommand.ExecuteAsync(null);
     }
 

@@ -6,6 +6,7 @@ using CloudBackup.Domain.Database;
 using CloudBackup.Infrastructure.Database;
 using CloudBackup.Infrastructure.GoogleDrive;
 using CloudBackup.Infrastructure.Portability;
+using CloudBackup.Infrastructure.Security;
 using CloudBackup.UI.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -34,8 +35,12 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
         EngineCatalog catalog,
         JobsViewModel jobs,
         CommandTemplatesViewModel commandTemplates,
-        UiActivity activity)
+        UiActivity activity,
+        SecretVault? vault = null,
+        IVaultDialogs? vaultDialogs = null)
     {
+        _vault = vault;
+        _vaultDialogs = vaultDialogs;
         CommandTemplates = commandTemplates;
         _store = store;
         _desktop = desktop;
@@ -46,6 +51,48 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
         _activity = activity;
         _activity.PropertyChanged += OnActivityChanged;
     }
+
+    private readonly SecretVault? _vault;
+    private readonly IVaultDialogs? _vaultDialogs;
+
+    /// <summary>A pasta está protegida por senha mestra.</summary>
+    public bool HasVault => _vault?.Exists == true;
+
+    /// <summary>Situação do cofre.</summary>
+    public string VaultStatusText => HasVault
+        ? (_vault!.IsUnlocked
+            ? "Protegido por senha mestra e desbloqueado neste computador. Tokens do Google, credenciais e senhas de banco ficam cifrados com AES-256-GCM; arquivo alterado não abre."
+            : "Protegido por senha mestra, mas trancado neste computador.")
+        : "Ainda sem senha mestra: feche e abra o programa para criá-la.";
+
+    /// <summary>Troca a senha mestra.</summary>
+    [RelayCommand(CanExecute = nameof(CanUseVault))]
+    private async Task ChangeMasterPasswordAsync()
+    {
+        if (_vaultDialogs is null)
+            return;
+
+        if (await _vaultDialogs.ShowAsync(VaultMode.ChangePassword))
+            _activity.Success("Senha mestra trocada. Os computadores já desbloqueados continuam funcionando.");
+    }
+
+    /// <summary>Esquece o desbloqueio deste computador e fecha o programa.</summary>
+    [RelayCommand(CanExecute = nameof(CanUseVault))]
+    private async Task LockThisComputerAsync()
+    {
+        var choice = await _desktop.ChooseAsync(
+            "Trancar este computador",
+            "Este computador vai esquecer o desbloqueio e o programa vai fechar. Até alguém digitar a senha mestra de novo aqui, "
+            + "o backup agendado NÃO roda neste computador. Use ao entregar ou vender o computador.",
+            ["Trancar e fechar", "Cancelar"]);
+        if (choice != 0)
+            return;
+
+        _vault!.ForgetThisMachine();
+        _desktop.CloseMainWindow();
+    }
+
+    private bool CanUseVault() => HasVault && _vault!.IsUnlocked && !_activity.IsRunning;
 
     /// <summary>Pasta do executável.</summary>
     public string PortableRoot => _paths.RootDirectory;

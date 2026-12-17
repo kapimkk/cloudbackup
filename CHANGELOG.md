@@ -2,6 +2,25 @@
 
 Cada push na `main` gera uma versão (número automático). Para escrever a nota de uma versão, crie a seção `## [X.Y.Z]` com o número que ela vai receber; sem seção, a nota lista os commits desde a versão anterior.
 
+## [1.4.8]
+
+Segurança dos dados da pasta e nova ferramenta para restaurar banco PostgreSQL.
+
+- **Senha mestra (cofre).** Na primeira abertura o programa pede para criar uma senha mestra (mínimo 10 caracteres; uma frase longa é o ideal). Com ela, os arquivos sensíveis são cifrados com **AES-256-GCM** (cifra autenticada: qualquer alteração no arquivo é detectada e recusada):
+  - `tokens/` (login do Google), `credentials/` (`client_secret`, `chaves.json`) e as senhas de banco do `config.json` (prefixo `cofre:`).
+  - A chave dos dados é aleatória (32 bytes) e fica guardada no `credentials/cofre.json` embrulhada por uma chave derivada da senha mestra com **PBKDF2-HMAC-SHA256, 600.000 iterações** (recomendação da OWASP) e sal aleatório. A senha mestra não é gravada em lugar nenhum.
+  - Arquivos que já existiam são cifrados sozinhos ao criar a senha; a `credentials/senhas.key` da versão anterior é apagada quando não é mais usada.
+- **Uma vez por computador.** Depois de digitar a senha mestra, este computador guarda a chave protegida pelo usuário do Windows (DPAPI, em `%LOCALAPPDATA%\CloudBackupPortable\cofre`; no Linux `~/.config/cloudbackup-portable/cofre` com permissão `0600`). O programa e o backup agendado abrem sozinhos depois disso. Levou a pasta para outro computador: abra o programa lá e digite a senha mestra uma vez. Quem copiar só a pasta, sem a senha mestra, não abre o login do Google nem as senhas.
+  - Se o backup agendado rodar num computador onde a senha ainda não foi digitada, ele para com mensagem clara, registra na *Última execução automática* e avisa por notificação.
+  - Em **Configurações > Senha mestra**: **Trocar senha mestra** (sem cifrar tudo de novo) e **Esquecer neste computador**.
+  - **Esqueci a senha mestra** apaga os dados protegidos (login do Google, credenciais e senhas de banco) e cria um cofre novo; backups, agendamento e o resto da configuração continuam.
+- **Restaurar banco** (Ferramentas): volta um backup num PostgreSQL deste computador (o mesmo que aparece no pgAdmin).
+  - Aceita `.dump`/`.backup` (formato custom), `.tar`, `.sql` e o `.zip` gerado pelo CloudBackup (escolhe qual banco de dentro do ZIP). O formato é reconhecido pelo conteúdo.
+  - **Banco existente** (lista os bancos do servidor) ou **Banco novo** com o nome que quiser (o nome é sugerido pelo arquivo e conferido).
+  - Antes de mexer num banco existente, guarda uma **cópia de segurança** em `backup/antes-de-restaurar/` (pode desmarcar). Se a cópia falhar, nada é alterado.
+  - Usa `pg_restore` (ou `psql` para `.sql`) numa transação única por padrão: se der erro, o banco fica como estava. Um banco criado para a restauração é removido se ela falhar ou for cancelada. Pede confirmação antes, com aviso forte quando o banco já existe.
+- Registros: tokens do Google (`ya29.`, `1//`), `Bearer`, `client_secret`, `refresh_token`, `PGPASSWORD` e afins são apagados das mensagens antes de ir para o log.
+
 ## [1.4.7]
 
 Pasta portátil de verdade: configure uma vez e leve a pasta para qualquer computador.

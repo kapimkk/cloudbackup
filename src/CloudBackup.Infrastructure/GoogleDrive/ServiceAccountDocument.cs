@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CloudBackup.Domain.Exceptions;
+using CloudBackup.Infrastructure.Security;
 
 namespace CloudBackup.Infrastructure.GoogleDrive;
 
@@ -35,7 +36,7 @@ public static class ServiceAccountDocument
 
         try
         {
-            var body = JsonSerializer.Deserialize<Body>(File.ReadAllText(path), Options);
+            var body = JsonSerializer.Deserialize<Body>(SecureFile.ReadAllText(path), Options);
             if (body is null || !string.Equals(body.Type, "service_account", StringComparison.OrdinalIgnoreCase))
                 return null;
 
@@ -47,7 +48,7 @@ public static class ServiceAccountDocument
                 PrivateKey = body.PrivateKey ?? string.Empty
             };
         }
-        catch (JsonException)
+        catch (Exception exception) when (exception is JsonException or BackupExecutionException)
         {
             return null;
         }
@@ -83,7 +84,7 @@ public static class ServiceAccountDocument
                 + Uri.EscapeDataString(fields.ClientEmail.Trim()),
             UniverseDomain = "googleapis.com"
         };
-        File.WriteAllText(path, JsonSerializer.Serialize(body, Options));
+        SecureFile.WriteAllText(path, JsonSerializer.Serialize(body, Options));
     }
 
     private static string NormalizeKey(string? value)

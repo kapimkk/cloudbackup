@@ -53,9 +53,9 @@ O login no Google é feito **uma vez só**, no primeiro computador. A autorizaç
 2. Em **Tela de consentimento OAuth**, clique em **Publicar app** (status **Em produção**). Em modo **Teste**, o Google derruba a autorização a cada 7 dias e o backup para de enviar. Para uso próprio não precisa de verificação do Google: no login aparece o aviso de app não verificado; clique em **Avançado** e continue.
 3. No CloudBackup, configure tudo (Google Drive, backups, agendamento) e clique em **Autorizar no navegador** uma vez.
 4. Copie a **pasta inteira** (com `config.json`, `credentials/` e `tokens/`) para o outro computador, em qualquer lugar.
-5. Abra o `CloudBackup.exe` uma vez lá: ele recria o agendamento do Windows sozinho. Pronto, sem login no Google.
+5. Abra o `CloudBackup.exe` uma vez lá e digite a **senha mestra** (só na primeira vez naquele computador). Ele recria o agendamento do Windows sozinho. Pronto, sem login no Google.
 
-As senhas de banco também vão junto (cifradas com `credentials/senhas.key`). Quem tiver a pasta inteira consegue enviar para o seu Drive e abrir essas senhas: guarde a pasta como guardaria uma senha.
+O login do Google, as credenciais e as senhas de banco vão junto, cifrados pelo cofre (AES-256-GCM). Quem copiar a pasta sem saber a senha mestra não consegue usá-los. A partir daí, aquele computador abre sozinho (inclusive o backup agendado), porque guarda a chave protegida pelo usuário do Windows.
 
 Sem token, a mensagem é `OAuth token not found. Open the application in GUI mode once to authorize your Google account.`
 

@@ -1,0 +1,48 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:CloudBackup.UI.ViewModels"
+        x:Class="CloudBackup.UI.Views.VaultWindow"
+        x:DataType="vm:VaultViewModel"
+        Title="{Binding Title}"
+        Width="540"
+        SizeToContent="Height"
+        CanResize="False"
+        ShowInTaskbar="True"
+        WindowStartupLocation="CenterOwner"
+        Background="#1A1A1A"
+        Foreground="#EEF1F6">
+  <StackPanel Margin="24" Spacing="14">
+    <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+    <TextBlock Text="{Binding Explanation}" TextWrapping="Wrap" Foreground="#B8C0CC"/>
+
+    <StackPanel Spacing="6" IsVisible="{Binding IsChange}">
+      <TextBlock Text="Senha mestra atual"/>
+      <TextBox Text="{Binding CurrentPassword, Mode=TwoWay}" PasswordChar="•" RevealPassword="False"
+               AutomationProperties.Name="Senha mestra atual"/>
+    </StackPanel>
+
+    <StackPanel Spacing="6">
+      <TextBlock Text="{Binding PasswordLabel}"/>
+      <TextBox x:Name="PasswordBox" Text="{Binding Password, Mode=TwoWay}" PasswordChar="•" RevealPassword="False"
+               AutomationProperties.Name="{Binding PasswordLabel}"/>
+      <TextBlock Text="{Binding StrengthText}" FontSize="12" Foreground="#9FB3C8"/>
+    </StackPanel>
+
+    <StackPanel Spacing="6" IsVisible="{Binding AsksConfirmation}">
+      <TextBlock Text="Repita a senha mestra nova"/>
+      <TextBox Text="{Binding Confirmation, Mode=TwoWay}" PasswordChar="•" RevealPassword="False"
+               AutomationProperties.Name="Repita a senha mestra nova"/>
+    </StackPanel>
+
+    <Border Classes="banner danger" IsVisible="{Binding HasError}">
+      <TextBlock Text="{Binding Error}" TextWrapping="Wrap"/>
+    </Border>
+    <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}"/>
+
+    <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+      <Button Grid.Column="0" Content="Esqueci a senha mestra" Command="{Binding ForgotCommand}" IsVisible="{Binding IsUnlock}"/>
+      <Button Grid.Column="2" Content="{Binding CancelText}" Command="{Binding CancelCommand}" Margin="0,0,8,0"/>
+      <Button Grid.Column="3" Classes="primary" Content="{Binding PrimaryText}" Command="{Binding SubmitCommand}" IsDefault="True"/>
+    </Grid>
+  </StackPanel>
+</Window>

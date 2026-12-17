@@ -3,6 +3,7 @@ using CloudBackup.Domain.Abstractions;
 using CloudBackup.Infrastructure.Cleanup;
 using CloudBackup.Infrastructure.Notifications;
 using CloudBackup.Infrastructure.Portability;
+using CloudBackup.Infrastructure.Security;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CloudBackup.UI.Hosting;
@@ -64,6 +65,20 @@ internal static class HeadlessRunner
                 var journal = AppHost.Services.GetRequiredService<IScheduledRunJournal>();
                 await journal.StartAsync(CancellationToken.None);
                 journalStarted = journal;
+
+                // Com senha mestra, o backup só roda num computador já desbloqueado (chave guardada pelo Windows).
+                var vault = AppHost.Services.GetRequiredService<SecretVault>();
+                if (vault.Exists && !vault.TryUnlockFromMachine())
+                {
+                    const string locked = "Este computador ainda não foi desbloqueado: abra o CloudBackup aqui uma vez e digite a senha mestra. Nada foi enviado.";
+                    await logger.LogErrorAsync(locked, cancellationToken: cancellation.Token);
+                    await journal.FinishAsync(false, locked, CancellationToken.None);
+                    TryWriteError(locked);
+                    await NotifyAsync(false, "Backup não rodou", locked, CancellationToken.None);
+                    return 1;
+                }
+
+                VaultMigration.EncryptPortableSecrets(AppHost.Services.GetRequiredService<PortablePaths>(), vault);
                 await NetworkReadiness.WaitAsync(logger, TimeSpan.FromMinutes(3), TimeSpan.FromSeconds(10), cancellationToken: cancellation.Token);
                 var orchestrator = AppHost.Services.GetRequiredService<IBackupOrchestrator>();
                 var result = await orchestrator.RunAsync(request.JobId, cancellation.Token);

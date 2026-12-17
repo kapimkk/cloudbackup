@@ -121,6 +121,7 @@ public sealed partial class NavigationGroup : ObservableObject
             new("Ferramentas", "IconWrench", false,
                 new NavigationItem("Envio rápido", "Mandar algo agora", AppSection.Send, "IconSend"),
                 new NavigationItem("Restaurar", "Baixar um backup do Drive", AppSection.Restore, "IconDownload"),
+                new NavigationItem("Restaurar banco", "Voltar um backup no PostgreSQL", AppSection.DbRestore, "IconDatabase"),
                 new NavigationItem("Limpeza de logs", "Apagar logs antigos", AppSection.LogCleanup, "IconBroom")),
             new("Sistema", "IconCog", false,
                 new NavigationItem("Configurações", "PostgreSQL, avisos e permissões", AppSection.Settings, "IconCog"),

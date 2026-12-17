@@ -3,6 +3,7 @@ using CloudBackup.Domain.Configuration;
 using CloudBackup.Domain.Enums;
 using CloudBackup.Domain.Exceptions;
 using CloudBackup.Infrastructure.Portability;
+using CloudBackup.Infrastructure.Security;
 using Google.Apis.Auth.OAuth2;
 using Google.Apis.Auth.OAuth2.Flows;
 using Google.Apis.Auth.OAuth2.Responses;
@@ -55,7 +56,8 @@ public sealed class GoogleDriveAuthProvider(PortablePaths paths, ILoggerService 
     {
         try
         {
-            var credential = await CredentialFactory.FromFileAsync<GoogleCredential>(credentialPath, cancellationToken)
+            await using var json = SecureFile.OpenRead(credentialPath);
+            var credential = await CredentialFactory.FromStreamAsync<GoogleCredential>(json, cancellationToken)
                 .ConfigureAwait(false);
             return credential.CreateScoped(DriveService.ScopeConstants.Drive);
         }
@@ -83,7 +85,7 @@ public sealed class GoogleDriveAuthProvider(PortablePaths paths, ILoggerService 
         bool allowInteractive,
         CancellationToken cancellationToken)
     {
-        var store = new FileDataStore(TokensDirectory, fullPath: true);
+        var store = new EncryptedFileDataStore(TokensDirectory);
         if (!allowInteractive && !await HasRefreshTokenAsync(store).ConfigureAwait(false))
         {
             await logger.LogErrorAsync(OAuthTokenMissingMessage, cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -92,13 +94,7 @@ public sealed class GoogleDriveAuthProvider(PortablePaths paths, ILoggerService 
 
         try
         {
-            await using var stream = new FileStream(
-                credentialPath,
-                FileMode.Open,
-                FileAccess.Read,
-                FileShare.Read,
-                bufferSize: 4096,
-                FileOptions.Asynchronous);
+            await using var stream = SecureFile.OpenRead(credentialPath);
             var secrets = GoogleClientSecrets.FromStream(stream).Secrets;
             // select_account: o Google sempre mostra a lista de contas, em vez de entrar direto
             // na conta já aberta no navegador. consent: devolve um refresh token novo.
@@ -138,12 +134,12 @@ public sealed class GoogleDriveAuthProvider(PortablePaths paths, ILoggerService 
         if (!Directory.Exists(TokensDirectory))
             return;
 
-        await new FileDataStore(TokensDirectory, fullPath: true).ClearAsync().ConfigureAwait(false);
+        await new EncryptedFileDataStore(TokensDirectory).ClearAsync().ConfigureAwait(false);
         await logger.LogInformationAsync("Autorização da conta Google removida deste computador (pasta tokens).", cancellationToken)
             .ConfigureAwait(false);
     }
 
-    private static async Task<bool> HasRefreshTokenAsync(FileDataStore store)
+    private static async Task<bool> HasRefreshTokenAsync(EncryptedFileDataStore store)
     {
         var token = await store.GetAsync<TokenResponse>(OAuthUserId).ConfigureAwait(false);
         return !string.IsNullOrWhiteSpace(token?.RefreshToken);

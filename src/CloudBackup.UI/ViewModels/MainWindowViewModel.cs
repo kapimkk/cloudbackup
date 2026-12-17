@@ -16,6 +16,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly HelpViewModel _help;
     private readonly UpdateViewModel _update;
     private readonly RestoreViewModel _restore;
+    private readonly DbRestoreViewModel _dbRestore;
     private readonly LogCleanupViewModel _cleanup;
     private readonly SendDeskViewModel _send;
     private readonly SettingsViewModel _settings;
@@ -48,8 +49,10 @@ public partial class MainWindowViewModel : ObservableObject
         UiActivity activity,
         StartupState startup,
         PortablePaths paths,
-        IDesktopInteraction desktop)
+        IDesktopInteraction desktop,
+        DbRestoreViewModel dbRestore)
     {
+        _dbRestore = dbRestore;
         _updateDesktop = desktop;
         _home = home;
         _help = help;
@@ -176,6 +179,12 @@ public partial class MainWindowViewModel : ObservableObject
 
     /// <summary>Aba de restauração.</summary>
     public RestoreViewModel Restore => _restore;
+
+    /// <summary>Ferramenta Restaurar banco.</summary>
+    public DbRestoreViewModel DbRestore => _dbRestore;
+
+    /// <summary>Restaurar banco visível.</summary>
+    public bool IsDbRestoreSelected => SelectedSection == AppSection.DbRestore;
 
     /// <summary>Aba de limpeza de logs.</summary>
     public LogCleanupViewModel Cleanup => _cleanup;
@@ -334,6 +343,9 @@ public partial class MainWindowViewModel : ObservableObject
 
         if (value.Section == AppSection.Logs)
             _ = _logs.RefreshLogsAsync();
+
+        if (value.Section == AppSection.DbRestore)
+            _ = _dbRestore.LoadAsync();
     }
 
     partial void OnSelectedSectionChanged(AppSection value)
@@ -342,6 +354,7 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(IsHelpSelected));
         OnPropertyChanged(nameof(IsUpdateSelected));
         OnPropertyChanged(nameof(IsRestoreSelected));
+        OnPropertyChanged(nameof(IsDbRestoreSelected));
         OnPropertyChanged(nameof(IsCleanupSelected));
         OnPropertyChanged(nameof(IsSendSelected));
         OnPropertyChanged(nameof(IsSettingsSelected));

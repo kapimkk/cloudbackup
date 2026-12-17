@@ -13,7 +13,7 @@ Não é preciso editar config.json, chaves.json, client_secret.json nem db_comma
 
 Menu lateral em grupos (clique na seta para abrir/fechar):
   Configurar backup: 1. Google Drive, 2. Backups, 3. Agendamento
-  Ferramentas: Envio rápido, Restaurar, Limpeza de logs
+  Ferramentas: Envio rápido, Restaurar, Restaurar banco, Limpeza de logs
   Sistema: Configurações, Registros, Atualizar sistema
 Dúvidas: botão Ajuda (canto de cada tela) tem o passo a passo de cada tarefa.
 
@@ -28,6 +28,10 @@ A tela 3. Agendamento mostra a última execução automática e tem Testar pelo 
 do Agendador de Tarefas). Se o Executar do Agendador não faz nada, a tarefa estava desativada: abra o programa.
 Se mover esta pasta depois de agendar, abra o painel e use Atualizar caminho no agendador (backup) e Ativar limpeza automática (logs).
 Levar para outro computador: autorize o Google uma vez, copie a pasta INTEIRA (config.json, credentials, tokens)
-e abra o CloudBackup.exe uma vez no outro computador (ele recria o agendamento). Não precisa login de novo.
-As senhas de banco vão junto, cifradas com credentials/senhas.key. Guarde a pasta como guardaria uma senha.
+e abra o CloudBackup.exe uma vez no outro computador: digite a senha mestra (uma vez por computador) e ele
+recria o agendamento. Não precisa login no Google de novo.
+Senha mestra: criada na primeira abertura. Cifra (AES-256-GCM) tokens/, credentials/ e as senhas de banco.
+Sem ela, quem copiar a pasta não usa sua conta. Esqueceu? "Esqueci a senha mestra" apaga só esses dados.
+Restaurar banco: Ferramentas > Restaurar banco. Escolha o .dump/.sql/.zip, o banco existente ou um nome novo.
+Antes de mexer num banco existente, uma cópia de segurança vai para backup/antes-de-restaurar/.
 No Google Cloud, deixe o app OAuth "Em produção": em modo Teste a autorização vence a cada 7 dias.

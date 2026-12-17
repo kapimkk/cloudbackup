@@ -1,0 +1,97 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CloudBackup.UI.ViewModels"
+             x:Class="CloudBackup.UI.Views.DbRestoreView"
+             x:DataType="vm:DbRestoreViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="14" MaxWidth="760" HorizontalAlignment="Left">
+      <TextBlock Classes="muted" TextWrapping="Wrap"
+                 Text="Coloque um backup de volta num banco PostgreSQL desta máquina (o mesmo que aparece no pgAdmin): num banco que já existe ou num banco novo. Para trazer o arquivo do Drive, use antes Ferramentas > Restaurar."/>
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="step-title" Text="1. Arquivo de backup"/>
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBox Classes="mono" Text="{Binding DumpPath, Mode=TwoWay}" Watermark="Caminho do .dump, .backup, .tar, .sql ou .zip"/>
+            <Button Grid.Column="1" Margin="8,0,0,0" Content="Escolher arquivo..." Command="{Binding PickFileCommand}"/>
+          </Grid>
+          <StackPanel Spacing="6" IsVisible="{Binding HasRecentFiles}">
+            <TextBlock Classes="field-label" Text="Ou um backup já baixado do Drive (pasta restaurados)"/>
+            <ComboBox ItemsSource="{Binding RecentFiles}" SelectedItem="{Binding SelectedRecent, Mode=TwoWay}" HorizontalAlignment="Stretch"
+                      PlaceholderText="Escolher da lista">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:RecentDumpFile">
+                  <TextBlock Text="{Binding Label}"/>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+          <TextBlock Classes="muted" Text="{Binding FileDescription}" TextWrapping="Wrap"/>
+          <StackPanel Spacing="6" IsVisible="{Binding HasManyEntries}">
+            <TextBlock Classes="field-label" Text="Qual backup de dentro do ZIP"/>
+            <ComboBox ItemsSource="{Binding ArchiveEntries}" SelectedItem="{Binding SelectedEntry, Mode=TwoWay}" HorizontalAlignment="Stretch"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="step-title" Text="2. Servidor PostgreSQL"/>
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="Vem preenchido com o PostgreSQL de Configurações. A senha usada aqui não é salva."/>
+          <Grid ColumnDefinitions="*,140">
+            <StackPanel Spacing="6" Margin="0,0,12,0">
+              <TextBlock Classes="field-label" Text="Host"/>
+              <TextBox Text="{Binding Host, Mode=TwoWay}" Watermark="localhost"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="6">
+              <TextBlock Classes="field-label" Text="Porta"/>
+              <NumericUpDown Minimum="1" Maximum="65535" Increment="1" FormatString="0" Value="{Binding Port, Mode=TwoWay}"/>
+            </StackPanel>
+          </Grid>
+          <Grid ColumnDefinitions="*,*">
+            <StackPanel Spacing="6" Margin="0,0,12,0">
+              <TextBlock Classes="field-label" Text="Usuário"/>
+              <TextBox Text="{Binding Username, Mode=TwoWay}" Watermark="postgres"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="6">
+              <TextBlock Classes="field-label" Text="Senha"/>
+              <TextBox Text="{Binding Password, Mode=TwoWay}" PasswordChar="•" RevealPassword="False"/>
+            </StackPanel>
+          </Grid>
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Button Content="Conectar e listar bancos" Command="{Binding ListDatabasesCommand}"/>
+            <TextBlock Classes="muted" Text="{Binding DatabasesStatus}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="520"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="step-title" Text="3. Para onde"/>
+          <RadioButton GroupName="destino" Content="Banco existente" IsChecked="{Binding UseExistingDatabase, Mode=TwoWay}"/>
+          <StackPanel Spacing="8" Margin="28,0,0,0" IsVisible="{Binding UseExistingDatabase}">
+            <ComboBox ItemsSource="{Binding Databases}" SelectedItem="{Binding SelectedDatabase, Mode=TwoWay}"
+                      HorizontalAlignment="Stretch" PlaceholderText="Conecte e escolha o banco"/>
+            <CheckBox Content="Guardar uma cópia do banco atual antes (recomendado)" IsChecked="{Binding SafetyBackup, Mode=TwoWay}"/>
+            <CheckBox Content="Apagar e recriar os objetos que estão no backup (--clean)" IsChecked="{Binding CleanExisting, Mode=TwoWay}"/>
+          </StackPanel>
+          <RadioButton GroupName="destino" Content="Criar banco novo" IsChecked="{Binding UseNewDatabase, Mode=TwoWay}"/>
+          <StackPanel Spacing="6" Margin="28,0,0,0" IsVisible="{Binding UseNewDatabase}">
+            <TextBox Text="{Binding NewDatabaseName, Mode=TwoWay}" Watermark="nome_do_banco"/>
+            <TextBlock Text="{Binding NewNameProblem}" Foreground="#FF8A8A" TextWrapping="Wrap"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="step-title" Text="4. Opções"/>
+          <CheckBox Content="Ignorar dono e permissões do backup (recomendado ao restaurar em outro servidor)" IsChecked="{Binding SkipOwnership, Mode=TwoWay}"/>
+          <CheckBox Content="Tudo ou nada: qualquer erro desfaz a restauração inteira" IsChecked="{Binding SingleTransaction, Mode=TwoWay}"/>
+          <Button Classes="primary" HorizontalAlignment="Left" Content="Restaurar banco" Command="{Binding RestoreCommand}"/>
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="Durante a restauração aparece o botão Cancelar no topo da janela."/>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

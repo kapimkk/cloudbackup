@@ -15,15 +15,19 @@ public sealed class JsonConfigService : IConfigService
     private readonly PortablePaths _paths;
     private readonly ILoggerService _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly SecretVault? _vault;
 
-    /// <summary>Cria o serviço de configuração.</summary>
-    public JsonConfigService(PortablePaths paths, ILoggerService logger)
+    /// <summary>Cria o serviço de configuração. Sem cofre informado, usa o cofre do processo.</summary>
+    public JsonConfigService(PortablePaths paths, ILoggerService logger, SecretVault? vault = null)
     {
         ArgumentNullException.ThrowIfNull(paths);
         ArgumentNullException.ThrowIfNull(logger);
         _paths = paths;
         _logger = logger;
+        _vault = vault;
     }
+
+    private SecretVault? Vault => _vault ?? SecretVault.Current;
 
     /// <inheritdoc />
     public string ConfigFilePath => _paths.ConfigFilePath;
@@ -58,11 +62,12 @@ public sealed class JsonConfigService : IConfigService
                 .ConfigureAwait(false);
             config.Normalize();
             var stored = CaptureSecrets(config);
-            var unreadable = UnprotectPasswords(config, Folder);
+            var vault = Vault;
+            var unreadable = UnprotectPasswords(config, Folder, vault);
             if (unreadable > 0)
             {
                 await _logger.LogWarningAsync(
-                        $"{unreadable} senha(s) do config.json foram cifradas em outro usuário ou computador e não puderam ser abertas. Digite-as de novo na tela.",
+                        $"{unreadable} senha(s) do config.json não puderam ser abertas (cofre trancado, ou cifradas em outro usuário ou computador). Abra o programa, digite a senha mestra e, se continuar, digite as senhas de novo na tela.",
                         cancellationToken)
                     .ConfigureAwait(false);
             }
@@ -73,14 +78,19 @@ public sealed class JsonConfigService : IConfigService
                     $"O arquivo '{_paths.ConfigFilePath}' usa a versão de esquema {config.SchemaVersion}, mas esta aplicação entende até a versão {AppConfig.CurrentSchemaVersion}. O arquivo não foi alterado.");
             }
 
-            // Senhas cifradas só para este Windows e a pasta configurada para ser levada: regrava com a
-            // chave da pasta enquanto ainda dá para abri-las aqui, para o próximo computador abrir também.
-            if (unreadable == 0 && NeedsFolderMigration(config, stored))
+            // Cofre aberto: toda senha que ainda não está no cofre (texto, DPAPI ou chave da pasta) é regravada
+            // nele. Sem cofre, senhas presas a este Windows passam para a chave da pasta, para a pasta ser portátil.
+            var toVault = vault is { IsUnlocked: true } && stored.Any(value => value.Length > 0 && !value.StartsWith(SecretVault.TextPrefix, StringComparison.Ordinal));
+            if (unreadable == 0 && (toVault || (vault is not { Exists: true } && NeedsFolderMigration(config, stored))))
             {
                 try
                 {
                     await WriteProtectedAsync(config, cancellationToken).ConfigureAwait(false);
-                    await _logger.LogInformationAsync("Senhas do config.json regravadas com a chave da pasta: agora abrem em qualquer computador.", cancellationToken)
+                    await _logger.LogInformationAsync(
+                            toVault
+                                ? "Senhas do config.json cifradas no cofre (AES-256-GCM)."
+                                : "Senhas do config.json regravadas com a chave da pasta: agora abrem em qualquer computador.",
+                            cancellationToken)
                         .ConfigureAwait(false);
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -88,6 +98,14 @@ public sealed class JsonConfigService : IConfigService
                     await _logger.LogWarningAsync("Não foi possível regravar as senhas com a chave da pasta: " + exception.Message, cancellationToken)
                         .ConfigureAwait(false);
                 }
+            }
+
+            // A chave antiga das senhas (senhas.key) só é apagada quando nenhuma senha depende mais dela.
+            if (vault is { IsUnlocked: true } && unreadable == 0 && File.Exists(_paths.PasswordKeyFilePath))
+            {
+                var onDisk = CaptureSecrets(await JsonFileStore.ReadAsync<AppConfig>(_paths.ConfigFilePath, cancellationToken).ConfigureAwait(false));
+                if (!onDisk.Any(FolderSecretProtector.IsProtected))
+                    File.Delete(_paths.PasswordKeyFilePath);
             }
 
             return config;
@@ -124,10 +142,22 @@ public sealed class JsonConfigService : IConfigService
 
     private async Task WriteProtectedAsync(AppConfig config, CancellationToken cancellationToken)
     {
+        var vault = Vault;
+        if (vault is { Exists: true, IsUnlocked: false })
+        {
+            // Com o cofre trancado as senhas não foram abertas: gravar agora apagaria as senhas guardadas.
+            throw new ConfigurationException(
+                "O cofre está trancado: abra o CloudBackup e digite a senha mestra antes de alterar a configuração.");
+        }
+
         var plain = CaptureSecrets(config);
         try
         {
-            if (config.Workspace.ProtectPasswords)
+            if (vault is { IsUnlocked: true })
+            {
+                ApplySecrets(config, plain.Select(vault.ProtectText).ToList());
+            }
+            else if (config.Workspace.ProtectPasswords)
             {
                 if (config.Workspace.PasswordsTravelWithFolder)
                     ApplySecrets(config, plain.Select(Folder.Protect).ToList());
@@ -149,12 +179,21 @@ public sealed class JsonConfigService : IConfigService
         && stored.Any(SecretProtector.IsProtected);
 
     /// <summary>Decifra as senhas no lugar e conta as que não abriram.</summary>
-    public static int UnprotectPasswords(AppConfig config, FolderSecretProtector? folder = null)
+    public static int UnprotectPasswords(AppConfig config, FolderSecretProtector? folder = null, SecretVault? vault = null)
     {
         var failures = 0;
         var values = CaptureSecrets(config)
             .Select(value =>
             {
+                if (value.StartsWith(SecretVault.TextPrefix, StringComparison.Ordinal))
+                {
+                    if (vault is not null && vault.TryUnprotectText(value, out var fromVault))
+                        return fromVault;
+
+                    failures++;
+                    return string.Empty;
+                }
+
                 if (FolderSecretProtector.IsProtected(value))
                 {
                     if (folder is not null && folder.TryUnprotect(value, out var opened))
