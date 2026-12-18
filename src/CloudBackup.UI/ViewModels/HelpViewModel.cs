@@ -245,7 +245,7 @@ public partial class HelpViewModel : ObservableObject
             "Configure tudo e clique em Autorizar no navegador uma vez, no primeiro computador.",
             "Copie a pasta inteira do CloudBackup (com config.json, credentials e tokens) para qualquer lugar do outro computador.",
             "Abra o CloudBackup.exe uma vez lá e digite a senha mestra (só na primeira vez naquele computador). O agendamento é recriado sozinho e não precisa fazer login no Google de novo.",
-            "No Google Cloud, deixe o app OAuth Em produção (Tela de consentimento > Publicar app). Em modo Teste a autorização vence a cada 7 dias.",
+            "Se a autorização vence a cada 7 dias, o projeto do Google Cloud é Externo em modo Teste. Crie o cliente OAuth num projeto em modo Pessoal (Gmail comum) ou Interno (Google Workspace) e escolha o JSON novo em 1. Google Drive.",
             "Sem a senha mestra, quem copiar a pasta não consegue usar sua conta Google nem as senhas de banco."),
 
         new("Atualizar o programa",

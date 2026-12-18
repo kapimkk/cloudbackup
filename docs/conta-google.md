@@ -21,8 +21,8 @@ Um link `https://drive.google.com/drive/u/0/folders/...` ou `https://drive.googl
 
 ## OAuth
 
-1. No Google Cloud, no projeto do backup, abra **APIs e serviços** e ative a **Google Drive API**.
-2. Em **Credenciais**, crie um **ID do cliente OAuth** do tipo aplicativo para computador e baixe o JSON (ou copie Client ID e Client secret). Se o console pedir a tela de consentimento, configure-a antes.
+1. No Google Cloud, crie o projeto e o **ID do cliente OAuth** do tipo **Desktop app** (aplicativo para computador) e baixe o JSON. Em Gmail comum, crie pelo **modo Pessoal** (<https://console.cloud.google.com/auth/overview/personal>); em Google Workspace, use um projeto **Interno**. Assim a autorização não vence a cada 7 dias e não é preciso preencher Branding nem publicar. Passo a passo em `docs/publicar-app-google.md`.
+2. No mesmo projeto, abra **APIs e serviços > Biblioteca** e ative a **Google Drive API**.
 3. No CloudBackup, em **1. Google Drive**, escolha **Minha conta Google**.
 4. Em **2. Credencial**, escolha o JSON ou cole Client ID e Client secret. Em **3.**, cole o link ou o ID da pasta. Em **4.**, digite o nome da pasta dos backups.
 5. Clique em **Autorizar no navegador** e depois em **Testar conexão**.
@@ -50,7 +50,7 @@ Seus backups e o agendamento continuam iguais. Escolher outro arquivo JSON de cr
 O login no Google é feito **uma vez só**, no primeiro computador. A autorização fica em `tokens/`, dentro da pasta do programa, e vale em qualquer computador para onde a pasta for copiada.
 
 1. No Google Cloud, crie o ID do cliente OAuth (aplicativo para computador) e baixe o JSON.
-2. Em **Tela de consentimento OAuth**, clique em **Publicar app** (status **Em produção**); passo a passo em `docs/publicar-app-google.md`. Em modo **Teste**, o Google derruba a autorização a cada 7 dias e o backup para de enviar. Para uso próprio não precisa de verificação do Google: no login aparece o aviso de app não verificado; clique em **Avançado** e continue.
+2. Use um projeto em **modo Pessoal** (Gmail comum) ou **Interno** (Google Workspace). Um projeto **Externo** em status **Teste** derruba a autorização a cada 7 dias e o backup para de enviar. Passo a passo em `docs/publicar-app-google.md`.
 3. No CloudBackup, configure tudo (Google Drive, backups, agendamento) e clique em **Autorizar no navegador** uma vez.
 4. Copie a **pasta inteira** (com `config.json`, `credentials/` e `tokens/`) para o outro computador, em qualquer lugar.
 5. Abra o `CloudBackup.exe` uma vez lá e digite a **senha mestra** (só na primeira vez naquele computador). Ele recria o agendamento do Windows sozinho. Pronto, sem login no Google.
@@ -69,12 +69,4 @@ A descrição oficial da política está em [Create and delete service account k
 
 `Acesso bloqueado: o app só pode ser usado dentro da organização` aparece quando o público do app é **Internal** e a conta do navegador não pertence a essa organização. Um Gmail pessoal não entra nessa regra.
 
-No Google Cloud, abra **Google Auth platform** e depois **Audience**:
-
-1. Mude o tipo de usuário de **Internal** para **External**.
-2. Deixe a publicação em **Testing**.
-3. Em **Test users**, adicione o Gmail que vai autorizar o backup.
-
-A página oficial é [Manage App Audience](https://support.google.com/cloud/answer/15549945). Em **Testing**, a autorização de um usuário de teste expira em 7 dias, inclusive o refresh token. Quando o backup falhar por token vencido, clique de novo em **Autorizar no navegador**.
-
-Se o console não deixar mudar para **External**, só uma conta que já pertença à organização consegue autorizar.
+Para backup num Gmail pessoal, crie um projeto novo em **modo Pessoal** com esse Gmail (veja `docs/publicar-app-google.md`). Mudar o projeto para **External** também funciona, mas em status **Testing** a autorização vence a cada 7 dias (página oficial: [Manage App Audience](https://support.google.com/cloud/answer/15549945)).

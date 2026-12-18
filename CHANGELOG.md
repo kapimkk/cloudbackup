@@ -2,6 +2,11 @@
 
 Cada push na `main` gera uma versão (número automático). Para escrever a nota de uma versão, crie a seção `## [X.Y.Z]` com o número que ela vai receber; sem seção, a nota lista os commits desde a versão anterior.
 
+## [1.4.10]
+
+- Guia `publicar-app-google.md` reescrito: para o login do Google não vencer a cada 7 dias sem preencher Branding nem publicar, use um projeto em **modo Pessoal** (Gmail comum) ou **Interno** (Google Workspace). Explica por que Interno não existe no Gmail, por que conta de serviço não envia para um Gmail comum e deixa Publicar app como último caso.
+- A mensagem de autorização vencida (`invalid_grant`), a Ajuda e o `conta-google.md` agora indicam o modo Pessoal ou Interno em vez de Publicar app.
+
 ## [1.4.9]
 
 - Guia `docs/publicar-app-google.md`: como deixar o app OAuth **Em produção** no Google Cloud para a autorização não vencer a cada 7 dias, o que continua aparecendo (tela de app não verificado, limite de 100 usuários) e a alternativa do projeto em modo Pessoal, com links para as páginas do Google.

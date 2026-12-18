@@ -34,4 +34,5 @@ Senha mestra: criada na primeira abertura. Cifra (AES-256-GCM) tokens/, credenti
 Sem ela, quem copiar a pasta não usa sua conta. Esqueceu? "Esqueci a senha mestra" apaga só esses dados.
 Restaurar banco: Ferramentas > Restaurar banco. Escolha o .dump/.sql/.zip, o banco existente ou um nome novo.
 Antes de mexer num banco existente, uma cópia de segurança vai para backup/antes-de-restaurar/.
-No Google Cloud, deixe o app OAuth "Em produção": em modo Teste a autorização vence a cada 7 dias.
+Login do Google vencendo a cada 7 dias? Crie o cliente OAuth num projeto em modo Pessoal (Gmail comum)
+ou Interno (Google Workspace). Passo a passo em publicar-app-google.md, nesta pasta.
