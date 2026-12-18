@@ -2,6 +2,10 @@
 
 Cada push na `main` gera uma versão (número automático). Para escrever a nota de uma versão, crie a seção `## [X.Y.Z]` com o número que ela vai receber; sem seção, a nota lista os commits desde a versão anterior.
 
+## [1.4.9]
+
+- Guia `docs/publicar-app-google.md`: como deixar o app OAuth **Em produção** no Google Cloud para a autorização não vencer a cada 7 dias, o que continua aparecendo (tela de app não verificado, limite de 100 usuários) e a alternativa do projeto em modo Pessoal, com links para as páginas do Google.
+
 ## [1.4.8]
 
 Segurança dos dados da pasta e nova ferramenta para restaurar banco PostgreSQL.
