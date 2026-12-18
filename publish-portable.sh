@@ -34,6 +34,7 @@ publish_portable() {
     cp "$ROOT/packaging/README-PORTABLE.txt" "$output/README-PORTABLE.txt"
     cp "$ROOT/docs/chaves-json.md" "$output/chaves-json.md"
     cp "$ROOT/docs/conta-google.md" "$output/conta-google.md"
+    cp "$ROOT/docs/publicar-app-google.md" "$output/publicar-app-google.md"
     cp -a "$preserved/." "$output/"
     rm -rf "$preserved"
 }

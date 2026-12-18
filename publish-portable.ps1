@@ -117,6 +117,7 @@ function Invoke-PortablePublish {
     Copy-Item (Join-Path $Root "packaging\README-PORTABLE.txt") (Join-Path $Output "README-PORTABLE.txt") -Force
     Copy-Item (Join-Path $Root "docs\chaves-json.md") (Join-Path $Output "chaves-json.md") -Force
     Copy-Item (Join-Path $Root "docs\conta-google.md") (Join-Path $Output "conta-google.md") -Force
+    Copy-Item (Join-Path $Root "docs\publicar-app-google.md") (Join-Path $Output "publicar-app-google.md") -Force
 }
 
 function Get-OrCreateCodeSigningCertificate {
