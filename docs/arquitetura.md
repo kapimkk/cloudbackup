@@ -98,6 +98,23 @@ Referências: OWASP Password Storage Cheat Sheet (PBKDF2-HMAC-SHA256, 600.000 it
 - ZIP: a entrada escolhida é extraída para `temp/restauracao-{guid}/` com nome fixo (sem zip slip) e apagada no fim.
 - `DatabaseNames` valida (`^[A-Za-z_][A-Za-z0-9_-]*$`, até 63 bytes, sem bancos de sistema), cita com aspas e sugere um nome a partir do arquivo.
 
+## Instalação, retenção e situação das máquinas
+
+- `InstallationIdentity`: identificador aleatório em `%LOCALAPPDATA%\CloudBackupPortable\instalacao.json` (Linux `~/.config/cloudbackup-portable/`), com os endereços das placas de rede. Se nenhuma placa coincide (VM clonada), nasce outro.
+- Cada arquivo enviado leva em `appProperties`: `CloudBackupInstall`, `CloudBackupMachine`, `CloudBackupKind` (`banco` ou `arquivos`) e `CloudBackupEvery` (maior intervalo do agendamento, em horas). `appProperties` só é visível ao mesmo cliente OAuth.
+- Retenção: arquivo com identificador de outra instalação nunca é candidato. Arquivo antigo, sem identificador, é comparado pelo nome do computador e fica de fora se houver nome repetido.
+- `MachineAnalyzer` (domínio, sem E/S): nome repetido = duas instalações com o mesmo nome e períodos de envio que se cruzam, ativas nos últimos 15 dias. Atraso = mais que o maior entre `lateAfterDays` e o intervalo esperado mais um dia. Envios rápidos não atrasam.
+- `MachineMonitor` consulta o Drive na janela (só com a conta conectada) e depois do `--run`; `logs/avisos-maquinas.json` limita a um aviso por dia.
+- `BackupHistoryStore`: `logs/historico-backups.json`, 500 execuções, com trava de arquivo entre a janela e o agendado.
+
+## ZIP com senha
+
+`ArchiveProtector` regrava o artefato pronto em um ZIP AES-256 (`EncryptedZip`, SharpZipLib), lê tudo de volta para conferir e só então apaga o aberto. O orquestrador chama isso antes do envio e falha se a senha não estiver disponível. O que já não encolheu na primeira compactação é só cifrado. Arquivos acima de 2 GB usam ZIP64. Na restauração, `ZipPasswordBook` tenta a senha digitada e as salvas nas tarefas.
+
+## Envio que continua
+
+O endereço da sessão resumível do Drive é gravado em `backup/envios-em-andamento.json` antes do primeiro bloco. A sessão só é reaproveitada se caminho, tamanho, MD5 e pasta de destino forem os mesmos e ela tiver menos de 6 dias. No começo de cada execução o orquestrador termina os envios pendentes das tarefas. Em falha de rede são até 8 tentativas seguidas sem avanço; cada avanço zera a conta. No fim, tamanho e MD5 são conferidos no Drive.
+
 ## Interface
 
 A janela usa Fluent Theme escuro e MVVM com CommunityToolkit.Mvvm 8.4, no formato de campo (`[ObservableProperty]` em campo privado), compatível com C# 12.

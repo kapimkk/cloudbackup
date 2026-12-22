@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using CloudBackup.Domain.Backups;
 using CloudBackup.Domain.Dispatch;
 using CloudBackup.Infrastructure.Portability;
 using CloudBackup.UI.Services;
@@ -102,11 +103,44 @@ public partial class SendDeskViewModel : ObservableObject
             SelectedPaths.Remove(path);
     }
 
+    /// <summary>Colocar senha no ZIP deste envio.</summary>
+    [ObservableProperty]
+    private bool _usePassword;
+
+    /// <summary>Senha do ZIP (não é salva).</summary>
+    [ObservableProperty]
+    private string _zipPassword = string.Empty;
+
+    /// <summary>Repetição da senha.</summary>
+    [ObservableProperty]
+    private string _zipPasswordConfirm = string.Empty;
+
+    /// <summary>Senha a usar; falso quando ela tem problema, já avisado na tela.</summary>
+    private bool TryGetPassword(out string? password)
+    {
+        password = null;
+        if (!UsePassword)
+            return true;
+
+        var problem = ZipPasswordRules.Validate(ZipPassword);
+        if (problem.Length == 0 && !string.Equals(ZipPassword, ZipPasswordConfirm, StringComparison.Ordinal))
+            problem = "As duas senhas do ZIP estão diferentes.";
+        if (problem.Length > 0)
+        {
+            _activity.Error(problem);
+            return false;
+        }
+
+        password = ZipPassword;
+        return true;
+    }
+
     /// <summary>Compacta a seleção e envia ao Drive.</summary>
     [RelayCommand(CanExecute = nameof(CanSendSelection))]
     private async Task SendSelectionAsync()
     {
-        await RunAsync(() => _desk.SendPathsAsync(SelectedPaths.ToList()));
+        if (TryGetPassword(out var password))
+            await RunAsync(() => _desk.SendPathsAsync(SelectedPaths.ToList(), password));
     }
 
     private bool CanSendSelection() => CanSend() && SelectedPaths.Count > 0;
@@ -115,7 +149,8 @@ public partial class SendDeskViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanSend))]
     private async Task SendPostgresAsync()
     {
-        await RunAsync(() => _desk.SendLocalPostgresAsync());
+        if (TryGetPassword(out var password))
+            await RunAsync(() => _desk.SendLocalPostgresAsync(password));
     }
 
     /// <summary>Envia o que ficou em backup/pendentes.</summary>

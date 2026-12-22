@@ -3,7 +3,9 @@ using System.ComponentModel;
 using System.Globalization;
 using System.IO.Compression;
 using CloudBackup.Domain.Abstractions;
+using CloudBackup.Domain.Exceptions;
 using CloudBackup.Infrastructure.Cleanup;
+using CloudBackup.Infrastructure.Compression;
 using CloudBackup.Infrastructure.Portability;
 using CloudBackup.UI.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -22,6 +24,7 @@ public sealed class RemoteBackupRow
 
     /// <summary>Data e tamanho.</summary>
     public string Detail =>
+        (File.Machine.Length > 0 ? File.Machine + " · " : string.Empty) +
         (File.CreatedTime?.ToLocalTime().ToString("dd/MM/yyyy HH:mm", CultureInfo.GetCultureInfo("pt-BR")) ?? "data desconhecida")
         + " · " + (File.Size is long size ? LogCleanupService.FormatBytes(size) : "tamanho desconhecido")
         + " · " + (string.IsNullOrEmpty(File.Folder) ? "raiz da pasta do Drive" : File.Folder);
@@ -35,10 +38,12 @@ public partial class RestoreViewModel : ObservableObject
     private readonly IDriveRestoreService _restore;
     private readonly IDesktopInteraction _desktop;
     private readonly UiActivity _activity;
+    private readonly ZipPasswordBook? _passwords;
 
     /// <summary>Cria a aba.</summary>
-    public RestoreViewModel(IDriveRestoreService restore, IDesktopInteraction desktop, PortablePaths paths, UiActivity activity)
+    public RestoreViewModel(IDriveRestoreService restore, IDesktopInteraction desktop, PortablePaths paths, UiActivity activity, ZipPasswordBook? passwords = null)
     {
+        _passwords = passwords;
         _restore = restore;
         _desktop = desktop;
         _activity = activity;
@@ -64,6 +69,10 @@ public partial class RestoreViewModel : ObservableObject
     /// <summary>Descompactar ZIP depois de baixar.</summary>
     [ObservableProperty]
     private bool _extractZip = true;
+
+    /// <summary>Senha do ZIP, quando as salvas nos backups não servem.</summary>
+    [ObservableProperty]
+    private string _zipPassword = string.Empty;
 
     /// <summary>Texto sobre a lista.</summary>
     [ObservableProperty]
@@ -136,8 +145,9 @@ public partial class RestoreViewModel : ObservableObject
         }
 
         var file = Selected.File;
-        var target = Path.Combine(DestinationFolder, SafeName(file.Name));
-        if (File.Exists(target))
+        var target = Path.Combine(DestinationFolder, RemoteBackupDownloader.SafeName(file.Name));
+        var alreadyThere = await RemoteBackupDownloader.IsSameAsync(file, target);
+        if (File.Exists(target) && !alreadyThere)
         {
             var answer = await _desktop.ChooseAsync("Arquivo já existe", $"{target} já existe. Substituir?", ["Substituir", "Cancelar"]);
             if (answer != 0)
@@ -147,15 +157,26 @@ public partial class RestoreViewModel : ObservableObject
         try
         {
             _activity.IsRunning = true;
-            _activity.Info("Baixando " + file.Name + "...");
-            var progress = new Progress<double>(value => _activity.Progress($"Baixando {file.Name}: {value:P0}"));
-            await _restore.DownloadAsync(file, target, progress);
+            var cancellation = _activity.BeginCancellable();
+            if (!alreadyThere)
+            {
+                _activity.Info("Baixando " + file.Name + "...");
+                var progress = new Progress<double>(value => _activity.Progress($"Baixando {file.Name}: {value:P0}"));
+                await _restore.DownloadAsync(file, target, progress, cancellation);
+            }
 
             if (ExtractZip && target.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
             {
                 var folder = Path.Combine(DestinationFolder, Path.GetFileNameWithoutExtension(target));
+                var password = _passwords is null ? null : await _passwords.ResolveAsync(target, ZipPassword, cancellation);
                 _activity.Progress("Descompactando em " + folder + "...");
-                await Task.Run(() => ExtractSafely(target, folder));
+                await Task.Run(() =>
+                {
+                    if (password is null)
+                        ExtractSafely(target, folder);
+                    else
+                        EncryptedZip.ExtractAll(target, folder, password, cancellation);
+                }, cancellation);
                 _activity.Success("Backup restaurado em " + folder + ". Dumps de banco (.dump/.sql) podem ser importados com pg_restore ou mysql.");
             }
             else
@@ -163,12 +184,21 @@ public partial class RestoreViewModel : ObservableObject
                 _activity.Success("Backup baixado em " + target + ".");
             }
         }
+        catch (OperationCanceledException)
+        {
+            _activity.Info("Operação cancelada.");
+        }
+        catch (ZipPasswordException exception)
+        {
+            _activity.Error($"O backup foi baixado em {target}, mas não foi descompactado. {exception.Message} Digite em Senha do ZIP e clique de novo em Baixar: o arquivo não é baixado outra vez.");
+        }
         catch (Exception exception)
         {
             _activity.Error("O download falhou: " + exception.Message);
         }
         finally
         {
+            _activity.EndCancellable();
             _activity.IsRunning = false;
         }
     }
@@ -208,15 +238,8 @@ public partial class RestoreViewModel : ObservableObject
     private void ApplyFilter()
     {
         Files.Clear();
-        foreach (var row in _all.Where(row => string.IsNullOrWhiteSpace(Filter) || (row.Name.Contains(Filter.Trim(), StringComparison.OrdinalIgnoreCase) || row.File.Folder.Contains(Filter.Trim(), StringComparison.OrdinalIgnoreCase))))
+        foreach (var row in _all.Where(row => string.IsNullOrWhiteSpace(Filter) || (row.Name.Contains(Filter.Trim(), StringComparison.OrdinalIgnoreCase) || row.File.Folder.Contains(Filter.Trim(), StringComparison.OrdinalIgnoreCase) || row.File.Machine.Contains(Filter.Trim(), StringComparison.OrdinalIgnoreCase))))
             Files.Add(row);
-    }
-
-    private static string SafeName(string name)
-    {
-        var invalid = Path.GetInvalidFileNameChars();
-        var clean = new string(name.Select(character => invalid.Contains(character) ? '_' : character).ToArray()).Trim();
-        return clean.Length == 0 ? "backup" : clean;
     }
 
     private bool CanRun() => _activity.IsIdle;

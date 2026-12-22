@@ -26,7 +26,8 @@ public enum DumpFormat
 /// <param name="Format">Formato.</param>
 /// <param name="Entries">Dumps dentro do ZIP (vazio fora do ZIP).</param>
 /// <param name="Description">Texto para a tela.</param>
-public sealed record DumpInspection(DumpFormat Format, IReadOnlyList<string> Entries, string Description);
+/// <param name="NeedsPassword">O ZIP tem senha.</param>
+public sealed record DumpInspection(DumpFormat Format, IReadOnlyList<string> Entries, string Description, bool NeedsPassword = false);
 
 /// <summary>Conexão com o servidor PostgreSQL.</summary>
 /// <param name="Host">Host.</param>
@@ -46,6 +47,9 @@ public sealed class DatabaseRestoreRequest
 
     /// <summary>Arquivo dentro do ZIP, quando o backup é um ZIP.</summary>
     public string? ArchiveEntry { get; init; }
+
+    /// <summary>Senha do ZIP digitada. Vazia: usa as senhas salvas nos backups.</summary>
+    public string ArchivePassword { get; init; } = string.Empty;
 
     /// <summary>Banco de destino.</summary>
     public required string TargetDatabase { get; init; }

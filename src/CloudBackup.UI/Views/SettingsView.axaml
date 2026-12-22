@@ -78,6 +78,13 @@
                     IsChecked="{Binding NotifyOnFailure, Mode=TwoWay}"/>
           <CheckBox Content="Mostrar uma notificação também quando der tudo certo"
                     IsChecked="{Binding NotifyOnSuccess, Mode=TwoWay}"/>
+          <CheckBox Content="Depois do backup agendado, avisar se algum computador da pasta parou de mandar backup"
+                    IsChecked="{Binding NotifyOnLateMachine, Mode=TwoWay}"/>
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <TextBlock Text="Considerar parado depois de" VerticalAlignment="Center"/>
+            <NumericUpDown Minimum="0" Maximum="365" Increment="1" FormatString="0" Width="130" Value="{Binding LateAfterDays, Mode=TwoWay}"/>
+            <TextBlock Classes="muted" Text="dia(s) sem backup (0 = nunca)" VerticalAlignment="Center"/>
+          </StackPanel>
           <StackPanel Spacing="8" IsVisible="{Binding !HasVault}">
             <CheckBox Content="Guardar as senhas de banco cifradas"
                       IsChecked="{Binding ProtectPasswords, Mode=TwoWay}"

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CloudBackup.Application.Database;
 using CloudBackup.Application.Dtos;
+using CloudBackup.Domain.Backups;
 using CloudBackup.Domain.Configuration;
 using CloudBackup.Domain.Enums;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -40,6 +41,30 @@ public partial class BackupJobItemViewModel : ObservableObject
     /// <summary>Mantém o arquivo em staging depois do envio.</summary>
     [ObservableProperty]
     private bool _keepLocalCopy;
+
+    /// <summary>Coloca senha no ZIP antes de enviar.</summary>
+    [ObservableProperty]
+    private bool _encryptZip;
+
+    /// <summary>Senha do ZIP.</summary>
+    [ObservableProperty]
+    private string _zipPassword = string.Empty;
+
+    /// <summary>Repetição da senha, contra erro de digitação.</summary>
+    [ObservableProperty]
+    private string _zipPasswordConfirm = string.Empty;
+
+    /// <summary>Mostra a senha digitada.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ZipPasswordMask))]
+    private bool _showZipPassword;
+
+    /// <summary>Caractere que esconde a senha.</summary>
+    public char ZipPasswordMask => ShowZipPassword ? '\0' : '•';
+
+    /// <summary>Tempo e espaço da última execução neste computador.</summary>
+    [ObservableProperty]
+    private string _lastRunText = string.Empty;
 
     /// <summary>Quantidade de backups mantidos no Drive.</summary>
     [ObservableProperty]
@@ -263,6 +288,9 @@ public partial class BackupJobItemViewModel : ObservableObject
             SelectedType = SelectedType,
             CompressToZip = CompressToZip,
             KeepLocalCopy = KeepLocalCopy,
+            EncryptZip = EncryptZip,
+            ZipPassword = ZipPassword,
+            ZipPasswordConfirm = ZipPasswordConfirm,
             RetentionCount = RetentionCount,
             EngineKey = EngineKey,
             Host = Host,
@@ -300,6 +328,9 @@ public partial class BackupJobItemViewModel : ObservableObject
             SelectedType = FieldOptions.ForJobType(dto.Type),
             CompressToZip = dto.CompressToZip,
             KeepLocalCopy = dto.KeepLocalCopy,
+            EncryptZip = dto.EncryptZip,
+            ZipPassword = dto.ZipPassword,
+            ZipPasswordConfirm = dto.ZipPassword,
             RetentionCount = dto.RetentionCount
         };
 
@@ -337,6 +368,19 @@ public partial class BackupJobItemViewModel : ObservableObject
             dto = new BackupJobDto();
             error = $"A retenção da tarefa '{DisplayName()}' precisa ser um número inteiro a partir de zero.";
             return false;
+        }
+
+        if (EncryptZip)
+        {
+            var problem = ZipPasswordRules.Validate(ZipPassword);
+            if (problem.Length == 0 && !string.Equals(ZipPassword, ZipPasswordConfirm, StringComparison.Ordinal))
+                problem = "As duas senhas do ZIP estão diferentes.";
+            if (problem.Length > 0)
+            {
+                dto = new BackupJobDto();
+                error = $"Tarefa '{DisplayName()}': {problem}";
+                return false;
+            }
         }
 
         DatabaseConfigDto? database = null;
@@ -378,6 +422,8 @@ public partial class BackupJobItemViewModel : ObservableObject
             DatabaseConfig = database,
             CompressToZip = CompressToZip,
             KeepLocalCopy = KeepLocalCopy,
+            EncryptZip = EncryptZip,
+            ZipPassword = ZipPassword,
             RetentionCount = (int)retention
         };
         error = null;

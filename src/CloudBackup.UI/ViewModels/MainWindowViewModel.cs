@@ -17,6 +17,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly UpdateViewModel _update;
     private readonly RestoreViewModel _restore;
     private readonly DbRestoreViewModel _dbRestore;
+    private readonly MachinesViewModel _machines;
     private readonly LogCleanupViewModel _cleanup;
     private readonly SendDeskViewModel _send;
     private readonly SettingsViewModel _settings;
@@ -50,8 +51,10 @@ public partial class MainWindowViewModel : ObservableObject
         StartupState startup,
         PortablePaths paths,
         IDesktopInteraction desktop,
-        DbRestoreViewModel dbRestore)
+        DbRestoreViewModel dbRestore,
+        MachinesViewModel machines)
     {
+        _machines = machines;
         _dbRestore = dbRestore;
         _updateDesktop = desktop;
         _home = home;
@@ -83,6 +86,16 @@ public partial class MainWindowViewModel : ObservableObject
                 item.Badge = available ? "Nova" : null;
         };
         _home.PropertyChanged += (_, _) => RefreshStepStatus();
+        _machines.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName != nameof(MachinesViewModel.AlertSummary))
+                return;
+
+            _home.MachineAlert = _machines.AlertSummary;
+            var item = Sections.FirstOrDefault(candidate => candidate.Section == AppSection.Machines);
+            if (item is not null)
+                item.Badge = _machines.HasAlerts ? _machines.Alerts.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
+        };
         _activity.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(UiActivity.IsRunning))
@@ -185,6 +198,12 @@ public partial class MainWindowViewModel : ObservableObject
 
     /// <summary>Restaurar banco visível.</summary>
     public bool IsDbRestoreSelected => SelectedSection == AppSection.DbRestore;
+
+    /// <summary>Situação das máquinas.</summary>
+    public MachinesViewModel Machines => _machines;
+
+    /// <summary>Situação das máquinas visível.</summary>
+    public bool IsMachinesSelected => SelectedSection == AppSection.Machines;
 
     /// <summary>Aba de limpeza de logs.</summary>
     public LogCleanupViewModel Cleanup => _cleanup;
@@ -293,6 +312,10 @@ public partial class MainWindowViewModel : ObservableObject
 
         // Procura atualização em segundo plano; sem internet, só a tela Atualizar sistema mostra o erro.
         _ = _update.CheckInBackgroundAsync();
+
+        // Só com a conta conectada: sem autorização, consultar o Drive abriria o navegador sem ninguém pedir.
+        if (_home.DriveDone)
+            _ = _machines.CheckAsync(quiet: true);
     }
 
     /// <summary>Salva as tarefas da tela e executa as habilitadas.</summary>
@@ -346,6 +369,9 @@ public partial class MainWindowViewModel : ObservableObject
 
         if (value.Section == AppSection.DbRestore)
             _ = _dbRestore.LoadAsync();
+
+        if (value.Section == AppSection.Machines)
+            _ = _home.DriveDone ? _machines.CheckAsync(quiet: true) : _machines.LoadHistoryAsync();
     }
 
     partial void OnSelectedSectionChanged(AppSection value)
@@ -356,6 +382,7 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(IsRestoreSelected));
         OnPropertyChanged(nameof(IsDbRestoreSelected));
         OnPropertyChanged(nameof(IsCleanupSelected));
+        OnPropertyChanged(nameof(IsMachinesSelected));
         OnPropertyChanged(nameof(IsSendSelected));
         OnPropertyChanged(nameof(IsSettingsSelected));
         OnPropertyChanged(nameof(IsJobsSelected));

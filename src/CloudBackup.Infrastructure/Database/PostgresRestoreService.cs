@@ -5,6 +5,7 @@ using CloudBackup.Domain.Abstractions;
 using CloudBackup.Domain.Database;
 using CloudBackup.Domain.Exceptions;
 using CloudBackup.Domain.Processes;
+using CloudBackup.Infrastructure.Compression;
 using CloudBackup.Infrastructure.Portability;
 
 namespace CloudBackup.Infrastructure.Database;
@@ -37,6 +38,7 @@ public sealed class PostgresRestoreService(
         {
             try
             {
+                var needsPassword = EncryptedZip.IsEncrypted(path);
                 using var archive = ZipFile.OpenRead(path);
                 var entries = archive.Entries
                     .Where(entry => entry.Length > 0 && DumpExtensions.Contains(Path.GetExtension(entry.Name), StringComparer.OrdinalIgnoreCase))
@@ -46,7 +48,9 @@ public sealed class PostgresRestoreService(
                 return entries.Count == 0
                     ? new DumpInspection(DumpFormat.Unknown, [], "O ZIP não tem nenhum backup de banco (.dump, .backup, .tar ou .sql).")
                     : new DumpInspection(DumpFormat.Zip, entries,
-                        entries.Count == 1 ? "ZIP com 1 backup de banco." : $"ZIP com {entries.Count} backups de banco: escolha qual restaurar.");
+                        (entries.Count == 1 ? "ZIP com 1 backup de banco." : $"ZIP com {entries.Count} backups de banco: escolha qual restaurar.")
+                        + (needsPassword ? " Protegido com senha: as senhas salvas nos backups são tentadas sozinhas." : string.Empty),
+                        needsPassword);
             }
             catch (InvalidDataException)
             {
@@ -142,7 +146,10 @@ public sealed class PostgresRestoreService(
                     return new DatabaseRestoreResult(false, "Escolha qual backup de dentro do ZIP restaurar.");
 
                 progress?.Report("Extraindo " + Path.GetFileName(entry) + " do ZIP...");
-                (extractedDirectory, dumpPath) = ExtractEntry(request.DumpPath, entry);
+                var password = inspection.NeedsPassword
+                    ? await new ZipPasswordBook(configService).ResolveAsync(request.DumpPath, request.ArchivePassword, cancellationToken).ConfigureAwait(false)
+                    : null;
+                (extractedDirectory, dumpPath) = ExtractEntry(request.DumpPath, entry, password, cancellationToken);
             }
 
             var format = Detect(dumpPath);
@@ -396,16 +403,32 @@ public sealed class PostgresRestoreService(
             throw new BackupExecutionException("Host e usuário não podem começar com '-'.");
     }
 
-    private (string Directory, string File) ExtractEntry(string zipPath, string entryName)
+    private (string Directory, string File) ExtractEntry(string zipPath, string entryName, string? password, CancellationToken cancellationToken)
     {
         var directory = Path.Combine(paths.TempDirectory, "restauracao-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
-        using var archive = ZipFile.OpenRead(zipPath);
-        var entry = archive.GetEntry(entryName) ?? throw new BackupExecutionException("O backup escolhido não está mais no ZIP.");
         // Nome escolhido aqui, nunca o caminho de dentro do ZIP (evita gravar fora da pasta).
-        var target = Path.Combine(directory, "backup" + Path.GetExtension(entry.Name).ToLowerInvariant());
-        entry.ExtractToFile(target, overwrite: true);
-        return (directory, target);
+        var target = Path.Combine(directory, "backup" + Path.GetExtension(entryName).ToLowerInvariant());
+        try
+        {
+            if (password is not null)
+            {
+                EncryptedZip.ExtractEntry(zipPath, entryName, target, password, cancellationToken);
+                return (directory, target);
+            }
+
+            using var archive = ZipFile.OpenRead(zipPath);
+            var entry = archive.GetEntry(entryName) ?? throw new BackupExecutionException("O backup escolhido não está mais no ZIP.");
+            entry.ExtractToFile(target, overwrite: true);
+            return (directory, target);
+        }
+        catch (Exception exception)
+        {
+            TryDeleteDirectory(directory);
+            if (exception is InvalidDataException or IOException)
+                throw new BackupExecutionException("Não foi possível extrair o backup do ZIP: " + exception.Message, exception);
+            throw;
+        }
     }
 
     /// <summary>Linha de erro mais útil, sem a senha.</summary>

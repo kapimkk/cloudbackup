@@ -11,6 +11,7 @@ using CloudBackup.Infrastructure.Dispatch;
 using CloudBackup.Infrastructure.GoogleDrive;
 using CloudBackup.Infrastructure.Cleanup;
 using CloudBackup.Infrastructure.Logging;
+using CloudBackup.Infrastructure.Monitoring;
 using CloudBackup.Infrastructure.Notifications;
 using CloudBackup.Infrastructure.Portability;
 using CloudBackup.Infrastructure.Security;
@@ -50,6 +51,12 @@ internal static class AppHost
             provider.GetRequiredService<PortablePaths>().CredentialsDirectory,
             provider.GetRequiredService<IMachineKeyStore>()));
         services.AddSingleton<IScheduledRunJournal, ScheduledRunJournal>();
+        services.AddSingleton<IInstallationIdentity>(_ => new InstallationIdentity());
+        services.AddSingleton<IBackupHistoryStore, BackupHistoryStore>();
+        services.AddSingleton<UploadSessionStore>();
+        services.AddSingleton<IArchiveProtector, ArchiveProtector>();
+        services.AddSingleton<ZipPasswordBook>();
+        services.AddSingleton<MachineMonitor>();
         services.AddSingleton<FileLoggerService>();
 
         if (includeConsoleLogger)
@@ -92,6 +99,7 @@ internal static class AppHost
         services.AddSingleton<GoogleDriveStorageService>();
         services.AddSingleton<ICloudStorageService>(provider => provider.GetRequiredService<GoogleDriveStorageService>());
         services.AddSingleton<IDriveRestoreService>(provider => provider.GetRequiredService<GoogleDriveStorageService>());
+        services.AddSingleton<IInterruptedUploadService>(provider => provider.GetRequiredService<GoogleDriveStorageService>());
         services.AddSingleton<IDriveUploadFolderService>(provider => provider.GetRequiredService<GoogleDriveStorageService>());
         services.AddSingleton<IBackupStrategy, FilesBackupStrategy>();
         services.AddSingleton<IBackupStrategy, DatabaseBackupStrategy>();
@@ -121,6 +129,7 @@ internal static class AppHost
             services.AddSingleton<UpdateViewModel>();
             services.AddSingleton<RestoreViewModel>();
             services.AddSingleton<DbRestoreViewModel>();
+            services.AddSingleton<MachinesViewModel>();
             services.AddSingleton<LogCleanupViewModel>();
             services.AddSingleton<MainWindowViewModel>();
         }

@@ -16,14 +16,20 @@
             <Grid ColumnDefinitions="*,Auto" Margin="2">
               <StackPanel Spacing="6">
                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <Border Classes="badge">
+                <WrapPanel>
+                  <Border Margin="0,0,6,4" Classes="badge">
                     <TextBlock Text="{Binding TypeLabel}"/>
                   </Border>
-                  <Border Classes="badge" Classes.on="{Binding IsEnabled}">
+                  <Border Margin="0,0,6,4" Classes="badge" Classes.on="{Binding IsEnabled}">
                     <TextBlock Text="{Binding StatusLabel}"/>
                   </Border>
-                </StackPanel>
+                  <Border Margin="0,0,6,4" Classes="badge" IsVisible="{Binding EncryptZip}">
+                    <TextBlock Text="Com senha"/>
+                  </Border>
+                </WrapPanel>
+                <TextBlock Classes="muted" FontSize="11" Text="{Binding LastRunText}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
+                           IsVisible="{Binding LastRunText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           ToolTip.Tip="{Binding LastRunText}"/>
               </StackPanel>
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <ToggleSwitch IsChecked="{Binding IsEnabled, Mode=TwoWay}" OnContent="" OffContent=""
@@ -182,6 +188,24 @@
               </StackPanel>
             </StackPanel>
             <CheckBox Content="Compactar em ZIP" IsChecked="{Binding SelectedJob.CompressToZip, Mode=TwoWay}"/>
+            <CheckBox Content="Colocar senha no ZIP antes de enviar (AES-256)" IsChecked="{Binding SelectedJob.EncryptZip, Mode=TwoWay}"/>
+            <StackPanel Spacing="8" Margin="28,0,0,0" IsVisible="{Binding SelectedJob.EncryptZip}">
+              <TextBlock Classes="muted" TextWrapping="Wrap"
+                         Text="Quem abrir o Drive não lê o conteúdo sem a senha. O arquivo sempre vai em .zip e abre no 7-Zip ou WinRAR (o Explorador do Windows não abre este tipo). Os nomes dos arquivos dentro do ZIP continuam visíveis."/>
+              <Grid ColumnDefinitions="*,*">
+                <StackPanel Spacing="6" Margin="0,0,12,0">
+                  <TextBlock Classes="field-label" Text="Senha do ZIP (mínimo 10 caracteres)"/>
+                  <TextBox Text="{Binding SelectedJob.ZipPassword, Mode=TwoWay}" PasswordChar="{Binding SelectedJob.ZipPasswordMask}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="6">
+                  <TextBlock Classes="field-label" Text="Repita a senha"/>
+                  <TextBox Text="{Binding SelectedJob.ZipPasswordConfirm, Mode=TwoWay}" PasswordChar="{Binding SelectedJob.ZipPasswordMask}"/>
+                </StackPanel>
+              </Grid>
+              <CheckBox Content="Mostrar senha" IsChecked="{Binding SelectedJob.ShowZipPassword, Mode=TwoWay}"/>
+              <TextBlock TextWrapping="Wrap" Foreground="#FFD98A"
+                         Text="Anote a senha em lugar seguro, fora deste computador. Sem ela não há como abrir o backup. Se trocar a senha, os backups antigos continuam com a antiga."/>
+            </StackPanel>
             <CheckBox Content="Guardar também uma cópia neste computador depois de enviar" IsChecked="{Binding SelectedJob.KeepLocalCopy, Mode=TwoWay}"/>
             <Expander Header="Para linha de comando" HorizontalAlignment="Stretch">
               <StackPanel Spacing="6">

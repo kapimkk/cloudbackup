@@ -28,6 +28,7 @@ public partial class DbRestoreViewModel : ObservableObject
     private readonly IDesktopInteraction _desktop;
     private readonly UiActivity _activity;
     private readonly PortablePaths _paths;
+    private readonly IDriveRestoreService? _drive;
 
     /// <summary>Cria a tela.</summary>
     public DbRestoreViewModel(
@@ -35,8 +36,10 @@ public partial class DbRestoreViewModel : ObservableObject
         ConfigSectionStore store,
         IDesktopInteraction desktop,
         UiActivity activity,
-        PortablePaths paths)
+        PortablePaths paths,
+        IDriveRestoreService? drive = null)
     {
+        _drive = drive;
         _restore = restore;
         _store = store;
         _desktop = desktop;
@@ -73,6 +76,116 @@ public partial class DbRestoreViewModel : ObservableObject
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RestoreCommand))]
     private string? _selectedEntry;
+
+    /// <summary>O ZIP tem senha.</summary>
+    [ObservableProperty]
+    private bool _needsPassword;
+
+    /// <summary>Senha do ZIP; vazia usa as senhas salvas nos backups.</summary>
+    [ObservableProperty]
+    private string _zipPassword = string.Empty;
+
+    /// <summary>Backups de banco que estão no Drive.</summary>
+    public ObservableCollection<RemoteBackupRow> DriveFiles { get; } = [];
+
+    /// <summary>Há backups do Drive na lista.</summary>
+    public bool HasDriveFiles => DriveFiles.Count > 0;
+
+    /// <summary>Backup do Drive escolhido.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(UseDriveFileCommand))]
+    private RemoteBackupRow? _selectedDriveFile;
+
+    /// <summary>Texto ao lado de Buscar no Drive.</summary>
+    [ObservableProperty]
+    private string _driveStatus = "Mostra os backups de todos os computadores desta pasta.";
+
+    /// <summary>Lista os backups de banco do Drive.</summary>
+    [RelayCommand(CanExecute = nameof(CanUseDrive))]
+    private async Task FindOnDriveAsync()
+    {
+        _activity.IsRunning = true;
+        _activity.Info("Buscando backups no Google Drive...");
+        var cancellation = _activity.BeginCancellable();
+        try
+        {
+            var files = await _drive!.ListBackupsAsync(cancellation);
+            DriveFiles.Clear();
+            foreach (var file in files.Where(IsDatabaseBackup))
+                DriveFiles.Add(new RemoteBackupRow { File = file });
+
+            SelectedDriveFile = null;
+            DriveStatus = DriveFiles.Count == 0
+                ? "Nenhum backup de banco nesta pasta do Drive."
+                : $"{DriveFiles.Count} backup(s). Escolha um e clique em Baixar e usar.";
+            _activity.Info(DriveStatus);
+        }
+        catch (OperationCanceledException)
+        {
+            _activity.Info("Busca cancelada.");
+        }
+        catch (Exception exception)
+        {
+            DriveStatus = "Não foi possível listar: " + exception.Message;
+            _activity.Error(DriveStatus + " Confira 1. Google Drive.");
+        }
+        finally
+        {
+            _activity.EndCancellable();
+            _activity.IsRunning = false;
+            OnPropertyChanged(nameof(HasDriveFiles));
+        }
+    }
+
+    /// <summary>Baixa o backup escolhido (se ainda não estiver aqui) e já o deixa selecionado.</summary>
+    [RelayCommand(CanExecute = nameof(CanUseDriveFile))]
+    private async Task UseDriveFileAsync()
+    {
+        var file = SelectedDriveFile!.File;
+        _activity.IsRunning = true;
+        _activity.Info("Baixando " + file.Name + "...");
+        var cancellation = _activity.BeginCancellable();
+        try
+        {
+            var (target, alreadyThere) = await RemoteBackupDownloader.ChooseTargetAsync(
+                file, Path.Combine(_paths.RootDirectory, "restaurados"), cancellation);
+            if (!alreadyThere)
+            {
+                var progress = new Progress<double>(value => _activity.Progress($"Baixando {file.Name}: {value:P0}"));
+                await _drive!.DownloadAsync(file, target, progress, cancellation);
+            }
+
+            RefreshRecentFiles();
+            NewDatabaseName = string.Empty;
+            DumpPath = string.Empty;
+            DumpPath = target;
+            if (FileIsValid)
+                _activity.Success("Backup pronto e conferido. Escolha o banco de destino abaixo e clique em Restaurar banco.");
+            else
+                _activity.Error(FileDescription);
+        }
+        catch (OperationCanceledException)
+        {
+            _activity.Info("Download cancelado.");
+        }
+        catch (Exception exception)
+        {
+            _activity.Error("O download falhou: " + exception.Message);
+        }
+        finally
+        {
+            _activity.EndCancellable();
+            _activity.IsRunning = false;
+        }
+    }
+
+    /// <summary>Backups marcados como de arquivos ficam fora; os antigos, sem marca, aparecem.</summary>
+    private static bool IsDatabaseBackup(RemoteBackupFile file) =>
+        file.Kind != RemoteBackupFile.FilesKind && Listed.Contains(Path.GetExtension(file.Name), StringComparer.OrdinalIgnoreCase);
+
+    private bool CanUseDrive() => _drive is not null && IsIdle();
+
+    private bool CanUseDriveFile() => CanUseDrive() && SelectedDriveFile is not null;
 
     /// <summary>Backups já baixados do Drive (pasta restaurados/).</summary>
     public ObservableCollection<RecentDumpFile> RecentFiles { get; } = [];
@@ -227,6 +340,7 @@ public partial class DbRestoreViewModel : ObservableObject
         SelectedEntry = null;
         HasManyEntries = false;
         FileIsValid = false;
+        NeedsPassword = false;
         if (string.IsNullOrWhiteSpace(DumpPath))
         {
             FileDescription = "Escolha um backup: .dump, .backup, .tar, .sql ou o .zip gerado pelo CloudBackup.";
@@ -239,6 +353,7 @@ public partial class DbRestoreViewModel : ObservableObject
             var inspection = _restore.Inspect(DumpPath.Trim().Trim('"'));
             FileDescription = inspection.Description;
             FileIsValid = inspection.Format != DumpFormat.Unknown;
+            NeedsPassword = inspection.NeedsPassword;
             foreach (var entry in inspection.Entries)
                 ArchiveEntries.Add(entry);
             HasManyEntries = ArchiveEntries.Count > 1;
@@ -325,6 +440,7 @@ public partial class DbRestoreViewModel : ObservableObject
             Connection = Connection(),
             DumpPath = DumpPath.Trim().Trim('"'),
             ArchiveEntry = SelectedEntry,
+            ArchivePassword = ZipPassword,
             TargetDatabase = target,
             CreateDatabase = UseNewDatabase,
             CleanExisting = CleanExisting,
@@ -371,5 +487,7 @@ public partial class DbRestoreViewModel : ObservableObject
     {
         RestoreCommand.NotifyCanExecuteChanged();
         ListDatabasesCommand.NotifyCanExecuteChanged();
+        FindOnDriveCommand.NotifyCanExecuteChanged();
+        UseDriveFileCommand.NotifyCanExecuteChanged();
     }
 }

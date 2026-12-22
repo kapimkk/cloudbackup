@@ -1,0 +1,98 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CloudBackup.UI.ViewModels"
+             x:Class="CloudBackup.UI.Views.MachinesView"
+             x:Name="MachinesRoot"
+             x:DataType="vm:MachinesViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="14" MaxWidth="900" HorizontalAlignment="Left">
+      <TextBlock Classes="muted" TextWrapping="Wrap"
+                 Text="Todos os computadores que mandam backup para a mesma pasta do Drive. Se um deles parar, os outros avisam."/>
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <Button Classes="primary" Content="Atualizar" Command="{Binding RefreshCommand}" VerticalAlignment="Center"/>
+        <TextBlock Classes="muted" Text="{Binding Status}" TextWrapping="Wrap" MaxWidth="720" VerticalAlignment="Center"/>
+      </StackPanel>
+
+      <Border Classes="banner warning" IsVisible="{Binding HasAlerts}">
+        <ItemsControl ItemsSource="{Binding Alerts}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,2"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+
+      <Border Classes="card" IsVisible="{Binding HasQuota}">
+        <StackPanel Spacing="8">
+          <TextBlock Text="{Binding QuotaText}" TextWrapping="Wrap"/>
+          <ProgressBar Minimum="0" Maximum="100" Value="{Binding QuotaPercent}" Height="6" CornerRadius="3" IsVisible="{Binding HasQuotaLimit}"/>
+        </StackPanel>
+      </Border>
+
+      <ItemsControl ItemsSource="{Binding Machines}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:MachineRow">
+            <Border Classes="card" Margin="0,0,0,12">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="4">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Classes="step-title" Text="{Binding Title}" VerticalAlignment="Center"/>
+                      <Border Classes="badge on" IsVisible="{Binding IsOk}"><TextBlock Text="Em dia"/></Border>
+                      <Border Classes="badge late" IsVisible="{Binding IsLate}"><TextBlock Text="Sem backup recente"/></Border>
+                      <Border Classes="badge late" IsVisible="{Binding HasNameConflict}"><TextBlock Text="Nome repetido"/></Border>
+                      <Border Classes="badge" IsVisible="{Binding IsIgnored}"><TextBlock Text="Sem avisos"/></Border>
+                    </StackPanel>
+                    <TextBlock Classes="muted" Text="{Binding Detail}" TextWrapping="Wrap"/>
+                  </StackPanel>
+                  <Button Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Top" Content="{Binding IgnoreText}" IsVisible="{Binding CanToggleIgnore}"
+                          Command="{Binding #MachinesRoot.((vm:MachinesViewModel)DataContext).ToggleIgnoreCommand}"
+                          CommandParameter="{Binding}"
+                          ToolTip.Tip="Use para um computador que não faz mais backup."/>
+                </Grid>
+                <ItemsControl ItemsSource="{Binding Jobs}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:MachineJobRow">
+                      <StackPanel Spacing="2" Margin="0,0,0,8">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                          <Border Classes="badge late" IsVisible="{Binding IsLate}"><TextBlock Text="Atrasado"/></Border>
+                          <Border Classes="badge late" IsVisible="{Binding IsUnusual}" ToolTip.Tip="O tamanho dobrou ou caiu para menos da metade. Confira se está tudo certo."><TextBlock Text="Tamanho mudou muito"/></Border>
+                        </StackPanel>
+                        <TextBlock Classes="muted" Text="{Binding Detail}" TextWrapping="Wrap"/>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <TextBlock Classes="step-title" Text="Tempo e espaço dos backups deste computador" Margin="2,4,0,0"/>
+      <TextBlock Classes="muted" IsVisible="{Binding !HasHistory}" TextWrapping="Wrap"
+                 Text="Ainda sem registros. Cada backup feito a partir de agora aparece aqui com duração e tamanho."/>
+      <Border Classes="card" IsVisible="{Binding HasHistory}">
+        <ItemsControl ItemsSource="{Binding History}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:HistoryRow">
+              <Grid ColumnDefinitions="140,*" Margin="0,0,0,10">
+                <TextBlock Classes="muted" Text="{Binding When}"/>
+                <StackPanel Grid.Column="1" Spacing="2">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Border Classes="badge late" IsVisible="{Binding Failed}"><TextBlock Text="Falhou"/></Border>
+                    <Border Classes="badge late" IsVisible="{Binding IsUnusual}" ToolTip.Tip="O tamanho dobrou ou caiu para menos da metade. Confira se está tudo certo."><TextBlock Text="Tamanho mudou muito"/></Border>
+                  </StackPanel>
+                  <TextBlock Classes="muted" Text="{Binding Detail}" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

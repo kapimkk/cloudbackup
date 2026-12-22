@@ -8,6 +8,15 @@ public sealed class NotificationSettingsDto
 
     /// <summary>Avisa também no sucesso.</summary>
     public bool NotifyOnSuccess { get; set; }
+
+    /// <summary>Avisa quando uma máquina da pasta para de mandar backup.</summary>
+    public bool NotifyOnLateMachine { get; set; } = true;
+
+    /// <summary>Dias sem backup para avisar (0 desliga).</summary>
+    public int LateAfterDays { get; set; } = 2;
+
+    /// <summary>Máquinas sem aviso.</summary>
+    public List<string> IgnoredMachines { get; set; } = [];
 }
 
 /// <summary>Regras e horário da limpeza de logs.</summary>

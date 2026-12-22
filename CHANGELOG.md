@@ -2,6 +2,16 @@
 
 Cada push na `main` gera uma versão (número automático). Para escrever a nota de uma versão, crie a seção `## [X.Y.Z]` com o número que ela vai receber; sem seção, a nota lista os commits desde a versão anterior.
 
+## [1.4.11]
+
+- **Situação das máquinas** (Ferramentas): lê a pasta do Drive e mostra cada computador que manda backup, o último backup, o espaço usado e o espaço da conta Google. Quem para de mandar aparece destacado aqui e no Início, e depois do backup agendado o sistema mostra uma notificação (no máximo uma por dia para cada aviso). O prazo fica em Configurações (padrão 2 dias; um backup semanal espera o próprio intervalo). **Não avisar mais** serve para computadores aposentados.
+- **Computadores com o mesmo nome:** cada instalação ganha um identificador próprio, gravado fora da pasta (copiar a pasta não o copia; uma VM clonada, com outra placa de rede, ganha um novo). A retenção de um computador nunca apaga os backups do outro, mesmo com nomes iguais, e o programa avisa para trocar o nome.
+- **Senha no ZIP:** em 2. Backups e no Envio rápido, *Colocar senha no ZIP antes de enviar* cifra o backup com AES-256 no computador, antes do envio. Abre no 7-Zip e no WinRAR. A senha fica cifrada no `config.json`; sem ela disponível, o backup falha em vez de ir aberto. **Perdeu a senha, perdeu o backup:** anote fora do computador.
+- **Restaurar banco direto do Drive:** *Buscar no Drive* > *Baixar e usar*, sem passar antes por Restaurar. Um arquivo já baixado e igual não é baixado de novo, e o download pode ser cancelado.
+- **Tempo e espaço:** cada backup mostra duração, tempo de envio, tamanho e a variação em relação ao anterior; se dobrar ou cair para menos da metade, aparece *Tamanho mudou muito*. Histórico em `logs/historico-backups.json` (500 execuções).
+- **Envios grandes continuam de onde pararam**, mesmo se o computador desligar: a próxima execução termina o envio pendente (o Google guarda a sessão por cerca de uma semana). Com a internet instável, o envio espera e continua do ponto em que caiu.
+- Correção: nome de backup muito longo podia ser recusado pelo Drive no envio. Download cancelado ou com erro não deixa mais arquivo `.part`.
+
 ## [1.4.10]
 
 - Guia `publicar-app-google.md` reescrito: para o login do Google não vencer a cada 7 dias sem preencher Branding nem publicar, use um projeto em **modo Pessoal** (Gmail comum) ou **Interno** (Google Workspace). Explica por que Interno não existe no Gmail, por que conta de serviço não envia para um Gmail comum e deixa Publicar app como último caso.

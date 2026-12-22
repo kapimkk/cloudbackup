@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.Text;
+using CloudBackup.Domain.Abstractions;
 using CloudBackup.Infrastructure.Portability;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -18,10 +19,12 @@ public partial class HomeViewModel : ObservableObject
     private readonly JobsViewModel _jobs;
     private readonly SchedulerViewModel _scheduler;
     private readonly PortablePaths _paths;
+    private readonly IBackupHistoryStore? _history;
 
     /// <summary>Cria a tela inicial.</summary>
-    public HomeViewModel(CloudConfigViewModel cloud, JobsViewModel jobs, SchedulerViewModel scheduler, PortablePaths paths)
+    public HomeViewModel(CloudConfigViewModel cloud, JobsViewModel jobs, SchedulerViewModel scheduler, PortablePaths paths, IBackupHistoryStore? history = null)
     {
+        _history = history;
         _cloud = cloud;
         _jobs = jobs;
         _scheduler = scheduler;
@@ -99,11 +102,35 @@ public partial class HomeViewModel : ObservableObject
     [ObservableProperty]
     private bool _lastRunFailed;
 
+    /// <summary>Tempo e espaço do último backup.</summary>
+    [ObservableProperty]
+    private string _lastUsage = string.Empty;
+
+    /// <summary>Aviso sobre outra máquina parada ou nome repetido. Vazio esconde.</summary>
+    [ObservableProperty]
+    private string _machineAlert = string.Empty;
+
+    /// <summary>Abre Situação das máquinas.</summary>
+    [RelayCommand]
+    private void GoToMachines() => NavigateRequested?.Invoke(this, AppSection.Machines);
+
+    private async Task LoadUsageAsync()
+    {
+        if (_history is null)
+            return;
+
+        var entries = await _history.ReadAsync();
+        LastUsage = entries.Count == 0
+            ? string.Empty
+            : entries[0].JobName + ": " + HistoryRow.Describe(entries[0], HistoryRow.PreviousSize(entries, 0));
+    }
+
     /// <summary>Relê o log e o estado das outras telas.</summary>
     public void Refresh()
     {
         _cloud.RefreshTokenState();
         ReadLastRun();
+        _ = LoadUsageAsync();
         NotifyAll();
     }
 

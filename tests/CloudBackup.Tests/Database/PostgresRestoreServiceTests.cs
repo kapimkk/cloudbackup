@@ -270,4 +270,25 @@ public sealed class PostgresRestoreServiceTests : TempWorkspace
     {
         Assert.Equal(expected, DatabaseNames.Suggest(file));
     }
+
+    [Fact]
+    public async Task Zip_with_password_needs_the_right_password_before_touching_the_server()
+    {
+        var zip = await new CloudBackup.Infrastructure.Compression.ArchiveProtector(new RecordingLogger()).ProtectAsync(CustomDump(), "frase longa 123");
+        var service = Service();
+        var inspection = service.Inspect(zip);
+        Assert.True(inspection.NeedsPassword);
+        DatabaseRestoreRequest Request(string password) => new()
+        {
+            Connection = Server, DumpPath = zip, ArchiveEntry = inspection.Entries[0], TargetDatabase = "novo", CreateDatabase = true, ArchivePassword = password
+        };
+
+        Assert.False((await service.RestoreAsync(Request("senha errada 999"))).Succeeded);
+        Assert.Empty(_runner.Calls);
+
+        ExistingDatabases();
+        var result = await service.RestoreAsync(Request("frase longa 123"));
+        Assert.True(result.Succeeded, result.Message);
+        Assert.Empty(Directory.GetDirectories(Paths.TempDirectory));
+    }
 }

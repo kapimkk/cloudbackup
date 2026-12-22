@@ -1,6 +1,7 @@
 using CloudBackup.Application.Cli;
 using CloudBackup.Domain.Abstractions;
 using CloudBackup.Infrastructure.Cleanup;
+using CloudBackup.Infrastructure.Monitoring;
 using CloudBackup.Infrastructure.Notifications;
 using CloudBackup.Infrastructure.Portability;
 using CloudBackup.Infrastructure.Security;
@@ -99,6 +100,7 @@ internal static class HeadlessRunner
                         cancellation.Token);
                 }
 
+                await CheckMachinesAsync(logger, cancellation.Token);
                 return result.Succeeded ? 0 : 1;
             }
             catch (OperationCanceledException)
@@ -138,6 +140,37 @@ internal static class HeadlessRunner
             result.Summary(simulation: false),
             cancellationToken);
         return result.Succeeded ? 0 : 1;
+    }
+
+    /// <summary>
+    /// Depois do backup, olha a pasta do Drive: uma máquina desligada não avisa sozinha, então as outras avisam por ela.
+    /// O resultado deste backup não muda se a consulta falhar.
+    /// </summary>
+    private static async Task CheckMachinesAsync(ILoggerService logger, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var config = await AppHost.Services.GetRequiredService<IConfigService>().LoadAsync(cancellationToken);
+            if (!config.Notifications.NotifyOnLateMachine)
+                return;
+
+            var monitor = AppHost.Services.GetRequiredService<MachineMonitor>();
+            var overview = await monitor.CheckAsync(cancellationToken);
+            foreach (var alert in overview.Alerts)
+                await logger.LogWarningAsync("Situação das máquinas: " + alert.Message, cancellationToken);
+
+            var fresh = monitor.TakeNewAlerts(overview, DateTimeOffset.Now);
+            if (fresh.Count == 0)
+                return;
+
+            var text = fresh.Count == 1 ? fresh[0].Message : $"{fresh.Count} avisos. {fresh[0].Message} Abra Situação das máquinas para ver todos.";
+            await AppHost.Services.GetRequiredService<SystemNotifier>()
+                .NotifyAsync("CloudBackup: Situação das máquinas", text, true, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            await TryLogAsync(logger, warning: true, "Situação das máquinas não conferida: " + exception.Message);
+        }
     }
 
     /// <summary>Respeita as preferências de aviso do config.json.</summary>

@@ -123,6 +123,11 @@ public sealed class AppConfig
         Workspace.Normalize();
 
         Notifications ??= new NotificationSettings();
+        Notifications.LateAfterDays = Math.Clamp(Notifications.LateAfterDays, 0, 365);
+        Notifications.IgnoredMachines = Notifications.IgnoredMachines?
+            .Where(key => !string.IsNullOrWhiteSpace(key))
+            .Distinct(StringComparer.Ordinal)
+            .ToList() ?? [];
         LogCleanup ??= new LogCleanupSettings();
         LogCleanup.Normalize();
 
@@ -132,6 +137,7 @@ public sealed class AppConfig
         {
             job.Id ??= string.Empty;
             job.Name ??= string.Empty;
+            job.ZipPassword ??= string.Empty;
             job.SourcePaths = job.SourcePaths?.Where(path => path is not null).ToList() ?? [];
 
             if (job.DatabaseConfig is null)

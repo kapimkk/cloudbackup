@@ -6,11 +6,31 @@
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel Spacing="14" MaxWidth="760" HorizontalAlignment="Left">
       <TextBlock Classes="muted" TextWrapping="Wrap"
-                 Text="Coloque um backup de volta num banco PostgreSQL desta máquina (o mesmo que aparece no pgAdmin): num banco que já existe ou num banco novo. Para trazer o arquivo do Drive, use antes Ferramentas > Restaurar."/>
+                 Text="Coloque um backup de volta num banco PostgreSQL desta máquina (o mesmo que aparece no pgAdmin): num banco que já existe ou num banco novo. O backup pode vir direto do Drive ou de um arquivo deste computador."/>
 
       <Border Classes="card">
         <StackPanel Spacing="10">
           <TextBlock Classes="step-title" Text="1. Arquivo de backup"/>
+          <TextBlock Classes="field-label" Text="Do Google Drive"/>
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Button Content="Buscar no Drive" Command="{Binding FindOnDriveCommand}"/>
+            <TextBlock Classes="muted" Text="{Binding DriveStatus}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="520"/>
+          </StackPanel>
+          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasDriveFiles}">
+            <ComboBox ItemsSource="{Binding DriveFiles}" SelectedItem="{Binding SelectedDriveFile, Mode=TwoWay}" HorizontalAlignment="Stretch"
+                      PlaceholderText="Escolher backup do Drive">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:RemoteBackupRow">
+                  <StackPanel Spacing="2">
+                    <TextBlock Text="{Binding Name}"/>
+                    <TextBlock Classes="muted" FontSize="11" Text="{Binding Detail}"/>
+                  </StackPanel>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Button Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" Content="Baixar e usar" Command="{Binding UseDriveFileCommand}"/>
+          </Grid>
+          <TextBlock Classes="field-label" Text="Ou deste computador"/>
           <Grid ColumnDefinitions="*,Auto">
             <TextBox Classes="mono" Text="{Binding DumpPath, Mode=TwoWay}" Watermark="Caminho do .dump, .backup, .tar, .sql ou .zip"/>
             <Button Grid.Column="1" Margin="8,0,0,0" Content="Escolher arquivo..." Command="{Binding PickFileCommand}"/>
@@ -27,6 +47,10 @@
             </ComboBox>
           </StackPanel>
           <TextBlock Classes="muted" Text="{Binding FileDescription}" TextWrapping="Wrap"/>
+          <StackPanel Spacing="6" IsVisible="{Binding NeedsPassword}">
+            <TextBlock Classes="field-label" Text="Senha do ZIP (em branco usa as senhas salvas nos backups)"/>
+            <TextBox Text="{Binding ZipPassword, Mode=TwoWay}" PasswordChar="•"/>
+          </StackPanel>
           <StackPanel Spacing="6" IsVisible="{Binding HasManyEntries}">
             <TextBlock Classes="field-label" Text="Qual backup de dentro do ZIP"/>
             <ComboBox ItemsSource="{Binding ArchiveEntries}" SelectedItem="{Binding SelectedEntry, Mode=TwoWay}" HorizontalAlignment="Stretch"/>

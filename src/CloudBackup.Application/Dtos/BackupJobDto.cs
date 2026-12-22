@@ -31,4 +31,10 @@ public sealed class BackupJobDto
 
     /// <summary>Mantém o arquivo local depois do envio confirmado.</summary>
     public bool KeepLocalCopy { get; set; }
+
+    /// <summary>Coloca senha no ZIP antes do envio.</summary>
+    public bool EncryptZip { get; set; }
+
+    /// <summary>Senha do ZIP.</summary>
+    public string ZipPassword { get; set; } = string.Empty;
 }

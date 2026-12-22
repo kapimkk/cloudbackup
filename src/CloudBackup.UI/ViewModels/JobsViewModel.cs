@@ -21,6 +21,7 @@ public partial class JobsViewModel : ObservableObject, IUnsavedChanges
     private readonly BackupRunController _runner;
     private readonly IDatabaseDiscoveryService _discovery;
     private readonly UiActivity _activity;
+    private readonly IBackupHistoryStore? _history;
 
     /// <summary>Cria o módulo de tarefas.</summary>
     public JobsViewModel(
@@ -29,8 +30,10 @@ public partial class JobsViewModel : ObservableObject, IUnsavedChanges
         EngineCatalog catalog,
         BackupRunController runner,
         IDatabaseDiscoveryService discovery,
-        UiActivity activity)
+        UiActivity activity,
+        IBackupHistoryStore? history = null)
     {
+        _history = history;
         _store = store;
         _desktop = desktop;
         _catalog = catalog;
@@ -109,6 +112,29 @@ public partial class JobsViewModel : ObservableObject, IUnsavedChanges
         ApplyEngines();
         HasLoaded = true;
         _saved = Snapshot();
+        await RefreshHistoryAsync();
+    }
+
+    /// <summary>Mostra em cada backup quanto tempo e espaço a última execução usou.</summary>
+    public async Task RefreshHistoryAsync()
+    {
+        if (_history is null)
+            return;
+
+        var entries = await _history.ReadAsync();
+        foreach (var job in Jobs)
+        {
+            var index = -1;
+            for (var candidate = 0; candidate < entries.Count && index < 0; candidate++)
+            {
+                if (string.Equals(entries[candidate].JobId, job.Id, StringComparison.OrdinalIgnoreCase))
+                    index = candidate;
+            }
+
+            job.LastRunText = index < 0
+                ? string.Empty
+                : MachinesViewModel.When(entries[index].StartedAt) + " · " + HistoryRow.Describe(entries[index], HistoryRow.PreviousSize(entries, index));
+        }
     }
 
     /// <summary>Acrescenta uma tarefa desligada.</summary>
@@ -447,6 +473,8 @@ public partial class JobsViewModel : ObservableObject, IUnsavedChanges
             SelectAllDatabasesCommand.NotifyCanExecuteChanged();
             UnselectAllDatabasesCommand.NotifyCanExecuteChanged();
             AddCustomDatabaseCommand.NotifyCanExecuteChanged();
+            if (_activity.IsIdle)
+                _ = RefreshHistoryAsync();
         }
     }
 

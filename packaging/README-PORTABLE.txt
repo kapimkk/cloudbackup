@@ -13,7 +13,7 @@ Não é preciso editar config.json, chaves.json, client_secret.json nem db_comma
 
 Menu lateral em grupos (clique na seta para abrir/fechar):
   Configurar backup: 1. Google Drive, 2. Backups, 3. Agendamento
-  Ferramentas: Envio rápido, Restaurar, Restaurar banco, Limpeza de logs
+  Ferramentas: Envio rápido, Restaurar, Restaurar banco, Situação das máquinas, Limpeza de logs
   Sistema: Configurações, Registros, Atualizar sistema
 Dúvidas: botão Ajuda (canto de cada tela) tem o passo a passo de cada tarefa.
 
@@ -34,5 +34,11 @@ Senha mestra: criada na primeira abertura. Cifra (AES-256-GCM) tokens/, credenti
 Sem ela, quem copiar a pasta não usa sua conta. Esqueceu? "Esqueci a senha mestra" apaga só esses dados.
 Restaurar banco: Ferramentas > Restaurar banco. Escolha o .dump/.sql/.zip, o banco existente ou um nome novo.
 Antes de mexer num banco existente, uma cópia de segurança vai para backup/antes-de-restaurar/.
+O backup pode vir direto do Drive: Buscar no Drive > Baixar e usar.
+Situação das máquinas (Ferramentas): quem está em dia, quem parou de mandar backup, nomes repetidos, tempo e espaço.
+Use o mesmo JSON do Google em todos os computadores para eles aparecerem juntos.
+Senha no ZIP: em 2. Backups, marque Colocar senha no ZIP antes de enviar (AES-256; abre no 7-Zip e WinRAR).
+ANOTE a senha fora do computador: sem ela não há como abrir o backup.
+Envio grande interrompido continua de onde parou na próxima execução.
 Login do Google vencendo a cada 7 dias? Crie o cliente OAuth num projeto em modo Pessoal (Gmail comum)
 ou Interno (Google Workspace). Passo a passo em publicar-app-google.md, nesta pasta.

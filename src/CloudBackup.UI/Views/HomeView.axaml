@@ -30,6 +30,18 @@
         </Grid>
       </Border>
 
+      <Button Classes="tile" Command="{Binding GoToMachinesCommand}" ToolTip.Tip="Abrir Situação das máquinas"
+              IsVisible="{Binding MachineAlert, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Border Classes="icon-bubble amber"><PathIcon Data="{StaticResource IconMachines}"/></Border>
+          <StackPanel Grid.Column="1" Spacing="3" Margin="14,0" VerticalAlignment="Center">
+            <TextBlock Classes="step-title" Text="Atenção nas máquinas"/>
+            <TextBlock Classes="muted" Text="{Binding MachineAlert}" TextWrapping="Wrap"/>
+          </StackPanel>
+          <PathIcon Grid.Column="2" Classes="arrow" Data="{StaticResource IconArrow}" VerticalAlignment="Center"/>
+        </Grid>
+      </Button>
+
       <!-- Os 3 passos: o bloco inteiro é clicável e tem seta -->
       <TextBlock Classes="step-title" Text="Configurar o backup" Margin="2,4,0,0"/>
       <Button Classes="tile" Command="{Binding GoToDriveCommand}">
@@ -78,6 +90,8 @@
             <TextBlock Classes="muted" Text="Último resultado"/>
             <TextBlock Text="{Binding LastRun}" TextWrapping="Wrap" FontWeight="SemiBold"/>
             <TextBlock Classes="muted" Text="{Binding LastRunWhen}" IsVisible="{Binding LastRunWhen, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <TextBlock Classes="muted" Text="{Binding LastUsage}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                       IsVisible="{Binding LastUsage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             <TextBlock Classes="muted" IsVisible="{Binding LastRunFailed}" TextWrapping="Wrap" Text="Houve falha. Clique para ver os detalhes em Registros."/>
           </StackPanel>
           <PathIcon Grid.Column="2" Classes="arrow" Data="{StaticResource IconArrow}" VerticalAlignment="Center"/>

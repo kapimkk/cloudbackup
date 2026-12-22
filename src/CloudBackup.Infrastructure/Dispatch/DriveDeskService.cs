@@ -26,7 +26,8 @@ public sealed class DriveDeskService(
     IEnumerable<IBackupStrategy> strategies,
     IBackupWorkspace workspace,
     ILoggerService logger,
-    IDriveRestoreService? remote = null) : IDriveDeskService
+    IDriveRestoreService? remote = null,
+    IArchiveProtector? protector = null) : IDriveDeskService
 {
     /// <inheritdoc />
     public async Task<DriveDeskBoard> LoadBoardAsync(CancellationToken cancellationToken = default)
@@ -58,7 +59,7 @@ public sealed class DriveDeskService(
     }
 
     /// <inheritdoc />
-    public async Task<DriveDeskResult> SendPathsAsync(IReadOnlyList<string> pathsToSend, CancellationToken cancellationToken = default)
+    public async Task<DriveDeskResult> SendPathsAsync(IReadOnlyList<string> pathsToSend, string? zipPassword = null, CancellationToken cancellationToken = default)
     {
         var pathsReady = pathsToSend
             .Where(path => !string.IsNullOrWhiteSpace(path))
@@ -74,8 +75,9 @@ public sealed class DriveDeskService(
                 throw new BackupExecutionException("Não encontrei: " + path);
         }
 
+        CheckZipPassword(zipPassword);
         EnsureFolders();
-        var fingerprint = Fingerprint(pathsReady);
+        var fingerprint = Fingerprint(pathsReady) + (string.IsNullOrEmpty(zipPassword) ? string.Empty : "senha\n");
         var key = "paths-" + ShortHash(string.Join("\n", pathsReady));
         var ledger = await ReadLedgerAsync(cancellationToken).ConfigureAwait(false);
         var current = ledger.Items.FirstOrDefault(item => item.Key == key);
@@ -91,6 +93,7 @@ public sealed class DriveDeskService(
 
         var zip = Path.Combine(paths.PendingDirectory, ArtifactNames.Create(name, DateTimeOffset.Now, ".zip"));
         await compression.CompressAsync(pathsReady, zip, progress: null, cancellationToken).ConfigureAwait(false);
+        zip = await ProtectAsync(zip, zipPassword, cancellationToken).ConfigureAwait(false);
         var job = DeskJob(key, name, BackupJobType.FilesAndFolders);
         await UploadAndStoreAsync(ledger, key, name, "Arquivo ou pasta", string.Join("; ", pathsReady), fingerprint, zip, job, cancellationToken)
             .ConfigureAwait(false);
@@ -124,8 +127,9 @@ public sealed class DriveDeskService(
     }
 
     /// <inheritdoc />
-    public async Task<DriveDeskResult> SendLocalPostgresAsync(CancellationToken cancellationToken = default)
+    public async Task<DriveDeskResult> SendLocalPostgresAsync(string? zipPassword = null, CancellationToken cancellationToken = default)
     {
+        CheckZipPassword(zipPassword);
         var config = await configService.LoadAsync(cancellationToken).ConfigureAwait(false);
         config.Workspace.Normalize();
         var database = new DatabaseConfig
@@ -155,10 +159,12 @@ public sealed class DriveDeskService(
         try
         {
             var prepared = await strategy.PrepareSourceArtifactAsync(job, work, cancellationToken).ConfigureAwait(false);
-            var destination = Path.Combine(paths.PendingDirectory, Path.GetFileName(prepared.Path));
+            // A senha entra ainda na pasta de trabalho: em backup/pendentes só aparece o ZIP já protegido.
+            var ready = await ProtectAsync(prepared.Path, zipPassword, cancellationToken).ConfigureAwait(false);
+            var destination = Path.Combine(paths.PendingDirectory, Path.GetFileName(ready));
             if (File.Exists(destination))
                 File.Delete(destination);
-            File.Move(prepared.Path, destination);
+            File.Move(ready, destination);
             await UploadAndStoreAsync(ledger, key, "PostgreSQL local", "PostgreSQL", string.Join(", ", names), fingerprint, destination, job, cancellationToken)
                 .ConfigureAwait(false);
             var message = string.IsNullOrWhiteSpace(prepared.Warning)
@@ -191,7 +197,7 @@ public sealed class DriveDeskService(
             var kind = string.IsNullOrWhiteSpace(entry?.Kind) ? "Pendente" : entry!.Kind;
             var detail = string.IsNullOrWhiteSpace(entry?.Detail) ? file : entry!.Detail;
             var fingerprint = string.IsNullOrWhiteSpace(entry?.Fingerprint) ? file : entry!.Fingerprint;
-            var job = DeskJob(key, name, BackupJobType.FilesAndFolders);
+            var job = DeskJob(key, name, kind == "PostgreSQL" ? BackupJobType.Database : BackupJobType.FilesAndFolders);
             await UploadAndStoreAsync(ledger, key, name, kind, detail, fingerprint, file, job, cancellationToken).ConfigureAwait(false);
             sent++;
         }
@@ -248,6 +254,21 @@ public sealed class DriveDeskService(
         entry.LocalFile = sent;
         await WriteLedgerAsync(ledger, cancellationToken).ConfigureAwait(false);
         await logger.LogInformationAsync("Enviado ao Drive: " + name + ".", cancellationToken).ConfigureAwait(false);
+    }
+
+    private static void CheckZipPassword(string? password)
+    {
+        if (!string.IsNullOrEmpty(password) && ZipPasswordRules.Validate(password) is { Length: > 0 } problem)
+            throw new BackupExecutionException(problem);
+    }
+
+    private Task<string> ProtectAsync(string path, string? password, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(password))
+            return Task.FromResult(path);
+
+        return protector?.ProtectAsync(path, password, cancellationToken)
+            ?? throw new BackupExecutionException("A senha no ZIP não está disponível. Nada foi enviado sem proteção.");
     }
 
     private static bool SameFile(string left, string right)

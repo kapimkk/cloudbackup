@@ -24,7 +24,10 @@ public static class ConfigurationMapper
             Notifications = new NotificationSettingsDto
             {
                 NotifyOnFailure = config.Notifications?.NotifyOnFailure ?? true,
-                NotifyOnSuccess = config.Notifications?.NotifyOnSuccess ?? false
+                NotifyOnSuccess = config.Notifications?.NotifyOnSuccess ?? false,
+                NotifyOnLateMachine = config.Notifications?.NotifyOnLateMachine ?? true,
+                LateAfterDays = config.Notifications?.LateAfterDays ?? 2,
+                IgnoredMachines = config.Notifications?.IgnoredMachines?.ToList() ?? []
             },
             LogCleanup = ToDto(config.LogCleanup ?? new LogCleanupSettings())
         };
@@ -83,7 +86,10 @@ public static class ConfigurationMapper
             Notifications = new NotificationSettings
             {
                 NotifyOnFailure = dto.Notifications?.NotifyOnFailure ?? true,
-                NotifyOnSuccess = dto.Notifications?.NotifyOnSuccess ?? false
+                NotifyOnSuccess = dto.Notifications?.NotifyOnSuccess ?? false,
+                NotifyOnLateMachine = dto.Notifications?.NotifyOnLateMachine ?? true,
+                LateAfterDays = dto.Notifications?.LateAfterDays ?? 2,
+                IgnoredMachines = dto.Notifications?.IgnoredMachines?.ToList() ?? []
             },
             LogCleanup = ToDomain(dto.LogCleanup ?? new LogCleanupSettingsDto())
         };
@@ -165,7 +171,9 @@ public static class ConfigurationMapper
             DatabaseConfig = job.DatabaseConfig is null ? null : ToDto(job.DatabaseConfig),
             CompressToZip = job.CompressToZip,
             RetentionCount = job.RetentionCount,
-            KeepLocalCopy = job.KeepLocalCopy
+            KeepLocalCopy = job.KeepLocalCopy,
+            EncryptZip = job.EncryptZip,
+            ZipPassword = job.ZipPassword ?? string.Empty
         };
     }
 
@@ -268,7 +276,9 @@ public static class ConfigurationMapper
             DatabaseConfig = dto.DatabaseConfig is null ? null : ToDomain(dto.DatabaseConfig),
             CompressToZip = dto.CompressToZip,
             RetentionCount = dto.RetentionCount,
-            KeepLocalCopy = dto.KeepLocalCopy
+            KeepLocalCopy = dto.KeepLocalCopy,
+            EncryptZip = dto.EncryptZip,
+            ZipPassword = dto.ZipPassword ?? string.Empty
         };
     }
 

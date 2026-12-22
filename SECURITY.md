@@ -33,6 +33,12 @@ A release usa só o `GITHUB_TOKEN` automático. Para assinar o executável no CI
 
 `tokens/`, `credentials/` e as senhas de banco do `config.json` são cifrados com AES-256-GCM por uma chave aleatória, protegida pela senha mestra (PBKDF2-HMAC-SHA256, 600.000 iterações). Cada computador guarda essa chave protegida pelo usuário (DPAPI no Windows, arquivo `0600` no Linux) depois que a senha é digitada uma vez. Detalhes em `docs/arquitetura.md`, seção *Cofre*.
 
+## Backups no Drive
+
+Sem senha no ZIP, quem tem acesso à pasta do Drive lê os backups. Com *Colocar senha no ZIP antes de enviar*, o conteúdo sai do computador cifrado no padrão WinZip AES-256 (chave derivada da senha, com código de autenticação por arquivo). Limites do padrão: os nomes, tamanhos e datas dentro do ZIP ficam visíveis, e a derivação da chave usa poucas iterações, então a proteção depende de uma senha longa. O programa exige 10 caracteres; uma frase é melhor. A senha fica no `config.json` cifrada pelo cofre e nunca vai para o log. Se ela não estiver disponível, o backup falha em vez de ir aberto.
+
+Os endereços de continuação de envio (`backup/envios-em-andamento.json`) são cifrados pelo cofre quando ele está aberto, e só endereços `https` de `googleapis.com` são aceitos.
+
 ## Atualizações
 
 O programa só baixa pacotes de endereços `https` do GitHub deste repositório, confere o SHA-256 publicado e recusa o pacote se o hash faltar ou não bater. A troca de arquivos guarda uma cópia da versão anterior e a restaura em caso de falha.

@@ -114,6 +114,32 @@ public sealed class ScheduleSettings
         return errors;
     }
 
+    /// <summary>Maior espera normal entre duas execuções, em horas. Zero sem agendamento ou com cron próprio.</summary>
+    public int LongestGapHours()
+    {
+        if (!Enabled)
+            return 0;
+
+        switch (Frequency)
+        {
+            case ScheduleFrequency.Daily:
+                return 24;
+            case ScheduleFrequency.Hourly:
+                return Math.Clamp(IntervalHours, 1, 24);
+            case ScheduleFrequency.Weekly:
+                var days = (DaysOfWeek ?? []).Select(day => (int)day).Distinct().Order().ToList();
+                if (days.Count == 0)
+                    return 0;
+
+                var longest = days[0] + 7 - days[^1];
+                for (var index = 1; index < days.Count; index++)
+                    longest = Math.Max(longest, days[index] - days[index - 1]);
+                return longest * 24;
+            default:
+                return 0;
+        }
+    }
+
     /// <summary>Aceita HH:mm ou H:mm e devolve HH:mm.</summary>
     public static bool TryNormalizeTime(string? value, out string normalized)
     {

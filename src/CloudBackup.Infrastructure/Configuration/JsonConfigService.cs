@@ -218,7 +218,11 @@ public sealed class JsonConfigService : IConfigService
     {
         var values = new List<string> { config.Workspace?.PostgresPassword ?? string.Empty };
         foreach (var job in config.BackupJobs ?? [])
+        {
             values.Add(job.DatabaseConfig?.Password ?? string.Empty);
+            values.Add(job.ZipPassword ?? string.Empty);
+        }
+
         return values;
     }
 
@@ -232,7 +236,8 @@ public sealed class JsonConfigService : IConfigService
         {
             if (job.DatabaseConfig is not null)
                 job.DatabaseConfig.Password = values[index];
-            index++;
+            job.ZipPassword = values[index + 1];
+            index += 2;
         }
     }
 

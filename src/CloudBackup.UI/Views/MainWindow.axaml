@@ -172,6 +172,9 @@
         <Panel IsVisible="{Binding IsDbRestoreSelected}">
           <views:DbRestoreView DataContext="{Binding DbRestore}"/>
         </Panel>
+        <Panel IsVisible="{Binding IsMachinesSelected}">
+          <views:MachinesView DataContext="{Binding Machines}"/>
+        </Panel>
         <Panel IsVisible="{Binding IsCleanupSelected}">
           <views:LogCleanupView DataContext="{Binding Cleanup}"/>
         </Panel>

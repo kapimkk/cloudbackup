@@ -39,4 +39,10 @@ public sealed class BackupJob
     /// O padrão é falso, para a pasta portátil não encher o disco.
     /// </summary>
     public bool KeepLocalCopy { get; set; }
+
+    /// <summary>Coloca senha no ZIP (AES-256) antes do envio. O arquivo sempre vai como ZIP quando ligado.</summary>
+    public bool EncryptZip { get; set; }
+
+    /// <summary>Senha do ZIP. No config.json fica cifrada, como as senhas de banco.</summary>
+    public string ZipPassword { get; set; } = string.Empty;
 }

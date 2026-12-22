@@ -22,6 +22,15 @@ public static class DriveFileQuery
     /// <summary>Computador que enviou o arquivo, gravado em appProperties.</summary>
     public const string MachineProperty = "CloudBackupMachine";
 
+    /// <summary>Instalação que enviou o arquivo: diferencia computadores com o mesmo nome.</summary>
+    public const string InstallationProperty = "CloudBackupInstall";
+
+    /// <summary>Tipo do conteúdo: banco ou arquivos.</summary>
+    public const string KindProperty = "CloudBackupKind";
+
+    /// <summary>Espera normal entre dois backups daquela máquina, em horas.</summary>
+    public const string IntervalProperty = "CloudBackupEvery";
+
     /// <summary>Marca as pastas criadas pelo CloudBackup.</summary>
     public const string FolderMarkerProperty = "CloudBackupFolder";
 
@@ -59,6 +68,33 @@ public static class DriveFileQuery
                && appProperties.TryGetValue(MachineProperty, out var machine)
                && !string.IsNullOrWhiteSpace(machine)
                && !string.Equals(machine, computerName, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Arquivo de outra instalação. Quando o arquivo tem o identificador, ele decide sozinho (mesmo que o nome
+    /// do computador seja igual); arquivos de versões antigas são comparados pelo nome.
+    /// </summary>
+    public static bool FromOtherInstallation(IDictionary<string, string>? appProperties, string installationId, string computerName)
+    {
+        var owner = Property(appProperties, InstallationProperty);
+        return owner.Length > 0
+            ? !string.Equals(owner, installationId, StringComparison.Ordinal)
+            : FromOtherComputer(appProperties, computerName);
+    }
+
+    /// <summary>Valor gravado no arquivo, ou vazio.</summary>
+    public static string Property(IDictionary<string, string>? appProperties, string key) =>
+        appProperties is not null && appProperties.TryGetValue(key, out var value) ? value ?? string.Empty : string.Empty;
+
+    /// <summary>Corta o valor para caber no limite do Drive (124 bytes somando chave e valor).</summary>
+    public static string FitProperty(string key, string? value)
+    {
+        var trimmed = value?.Trim() ?? string.Empty;
+        var room = 124 - System.Text.Encoding.UTF8.GetByteCount(key);
+        while (System.Text.Encoding.UTF8.GetByteCount(trimmed) > room)
+            trimmed = trimmed[..^(char.IsLowSurrogate(trimmed[^1]) && trimmed.Length > 1 ? 2 : 1)];
+
+        return trimmed;
     }
 
     /// <summary>Fallback pelo prefixo do nome do artefato, ainda limitado à pasta de destino.</summary>

@@ -4,7 +4,7 @@ namespace CloudBackup.Domain.Exceptions;
 /// Falha ao preparar, compactar ou concluir o artefato local de uma tarefa.
 /// A mensagem é segura para log: não inclui senha nem a linha de comando.
 /// </summary>
-public sealed class BackupExecutionException : Exception
+public class BackupExecutionException : Exception
 {
     /// <summary>Cria a exceção com a mensagem apresentada ao operador.</summary>
     public BackupExecutionException(string message)

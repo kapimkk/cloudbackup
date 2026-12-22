@@ -3,6 +3,8 @@ using CloudBackup.Domain.Abstractions;
 using CloudBackup.Domain.Configuration;
 using CloudBackup.Domain.Enums;
 using CloudBackup.Domain.Exceptions;
+using CloudBackup.Domain.Monitoring;
+using CloudBackup.Infrastructure.Security;
 using Google;
 using Google.Apis.Drive.v3;
 using Google.Apis.Http;
@@ -19,10 +21,18 @@ public sealed class GoogleDriveStorageService(
     IConfigService configService,
     IGoogleDriveAuthProvider authProvider,
     IRuntimeContext runtime,
-    ILoggerService logger) : ICloudStorageService, IDriveRestoreService, IDriveUploadFolderService
+    ILoggerService logger,
+    IInstallationIdentity? identity = null,
+    UploadSessionStore? sessions = null) : ICloudStorageService, IDriveRestoreService, IDriveUploadFolderService, IInterruptedUploadService
 {
+    private readonly IInstallationIdentity _identity = identity ?? new InstallationIdentity();
+
     /// <summary>Nome do computador gravado nos arquivos e usado na subpasta por computador.</summary>
     public static string ComputerName => Environment.MachineName;
+
+    /// <summary>Troca o transporte HTTP. Só os testes usam, para simular o Drive.</summary>
+    public Google.Apis.Http.IHttpClientFactory? HttpClientFactory { get; init; }
+
     /// <summary>Bloco de 10 MiB, múltiplo do mínimo exigido pelo upload resumível.</summary>
     public const int UploadChunkSize = 10 * 1024 * 1024;
 
@@ -39,9 +49,11 @@ public sealed class GoogleDriveStorageService(
         if (string.IsNullOrWhiteSpace(localFilePath) || !File.Exists(localFilePath))
             throw new BackupExecutionException("O artefato local para envio não foi encontrado.");
 
-        var settings = await LoadSettingsAsync(cancellationToken).ConfigureAwait(false);
-        RequireFolderId(settings);
+        var config = await configService.LoadAsync(cancellationToken).ConfigureAwait(false);
+        var settings = config.GoogleDrive ?? new GoogleDriveSettings();
+        var targetFolderId = RequireFolderId(settings);
         RequireUploadSettings(settings);
+        var expectedEveryHours = config.Schedule?.LongestGapHours() ?? 0;
         var length = new FileInfo(localFilePath).Length;
         var localMd5 = await ComputeMd5Async(localFilePath, cancellationToken).ConfigureAwait(false);
         await using var stream = new FileStream(
@@ -55,7 +67,7 @@ public sealed class GoogleDriveStorageService(
         await UsingServiceAsync(settings, async service =>
         {
             var folderId = await ResolveDestinationAsync(service, settings, job, cancellationToken).ConfigureAwait(false);
-            await UploadWithRetryAsync(service, stream, length, localMd5, localFilePath, folderId, job, progress, cancellationToken)
+            await UploadWithRetryAsync(service, stream, length, localMd5, localFilePath, folderId, targetFolderId, expectedEveryHours, job, progress, cancellationToken)
                 .ConfigureAwait(false);
             return true;
         }, cancellationToken).ConfigureAwait(false);
@@ -245,83 +257,239 @@ public sealed class GoogleDriveStorageService(
         string localMd5,
         string localFilePath,
         string folderId,
+        string targetFolderId,
+        int expectedEveryHours,
         BackupJob job,
         IProgress<double>? progress,
         CancellationToken cancellationToken)
     {
+        const int maxFailures = 8;
+        var name = Path.GetFileName(localFilePath);
+        var sessionUri = sessions is null
+            ? null
+            : await sessions.FindAsync(localFilePath, length, localMd5, targetFolderId, cancellationToken).ConfigureAwait(false);
+        if (sessionUri is not null)
+        {
+            await logger.LogInformationAsync($"Continuando o envio interrompido de {name} de onde parou.", cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         Exception? last = null;
-        for (var attempt = 0; attempt < 6; attempt++)
+        long confirmed = 0;
+        var mismatches = 0;
+        for (var failures = 0; failures < maxFailures;)
         {
             cancellationToken.ThrowIfCancellationRequested();
             stream.Position = 0;
-            var metadata = new DriveFile
-            {
-                Name = Path.GetFileName(localFilePath),
-                Parents = [folderId],
-                AppProperties = new Dictionary<string, string>
-                {
-                    [DriveFileQuery.JobIdProperty] = TrimProperty(job.Id),
-                    [DriveFileQuery.JobNameProperty] = TrimProperty(job.Name),
-                    [DriveFileQuery.MachineProperty] = TrimProperty(ComputerName)
-                }
-            };
-
-            var upload = service.Files.Create(metadata, stream, MimeType(localFilePath));
+            var upload = service.Files.Create(
+                new DriveFile { Name = name, Parents = [folderId], AppProperties = FileProperties(job, expectedEveryHours) },
+                stream,
+                MimeType(localFilePath));
             upload.SupportsAllDrives = true;
             upload.Fields = "id,name,size,md5Checksum";
             upload.ChunkSize = UploadChunkSize;
             var milestones = new UploadMilestones(logger, length, progress);
             upload.ProgressChanged += milestones.OnProgress;
+            upload.UploadSessionData += data => sessionUri = data.UploadUri;
 
-            IUploadProgress result;
+            IUploadProgress? result = null;
+            Exception? failure = null;
+            var resumed = sessionUri is not null;
             try
             {
-                result = await upload.UploadAsync(cancellationToken).ConfigureAwait(false);
+                if (sessionUri is null)
+                {
+                    // O endereço da sessão é guardado antes do primeiro bloco: se o computador desligar no meio,
+                    // a próxima execução continua deste ponto.
+                    sessionUri = await upload.InitiateSessionAsync(cancellationToken).ConfigureAwait(false);
+                    await RememberSessionAsync(localFilePath, length, localMd5, targetFolderId, job, sessionUri).ConfigureAwait(false);
+                }
+
+                result = await upload.ResumeAsync(sessionUri, cancellationToken).ConfigureAwait(false);
+                failure = result.Exception;
             }
-            catch (Exception exception) when (GoogleApiRetry.IsTransient(exception) && attempt < 5)
+            catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                last = exception;
-                await DelayRetryAsync(attempt, exception, cancellationToken).ConfigureAwait(false);
-                continue;
+                failure = exception;
             }
 
-            if (result.Status == UploadStatus.Completed)
+            cancellationToken.ThrowIfCancellationRequested();
+            if (result?.Status == UploadStatus.Completed)
             {
                 milestones.EnsureComplete(result.BytesSent);
+                await ForgetSessionAsync(localFilePath).ConfigureAwait(false);
                 var problem = await VerifyUploadAsync(service, upload.ResponseBody, length, localMd5, cancellationToken)
                     .ConfigureAwait(false);
                 if (problem is null)
                 {
                     await logger.LogInformationAsync(
-                            $"Upload concluído no Google Drive: {metadata.Name} (conferido: {length.ToString(CultureInfo.InvariantCulture)} bytes, MD5 igual ao arquivo local).",
+                            $"Upload concluído no Google Drive: {name} (conferido: {length.ToString(CultureInfo.InvariantCulture)} bytes, MD5 igual ao arquivo local).",
                             cancellationToken)
                         .ConfigureAwait(false);
                     return;
                 }
 
                 last = new BackupExecutionException("O arquivo no Drive não confere com o local: " + problem);
-                await logger.LogWarningAsync($"Upload de {metadata.Name} não conferiu ({problem}). Enviando de novo.", cancellationToken)
+                await logger.LogWarningAsync($"Upload de {name} não conferiu ({problem}). Enviando de novo.", cancellationToken)
                     .ConfigureAwait(false);
-                if (attempt < 5)
+                sessionUri = null;
+                confirmed = 0;
+                if (++mismatches < 3)
                     continue;
 
-                throw (BackupExecutionException)last;
+                throw last;
             }
 
-            if (result.Exception is not null && GoogleApiRetry.IsTransient(result.Exception) && attempt < 5)
+            failure ??= new BackupExecutionException($"O upload para o Google Drive não foi concluído. Estado: {result?.Status}.");
+            last = failure;
+
+            // Sessão vencida ou de outra conta: começa um envio novo, sem contar como falha de rede.
+            if (resumed && sessionUri is not null && IsDeadSession(failure))
             {
-                last = result.Exception;
-                await DelayRetryAsync(attempt, result.Exception, cancellationToken).ConfigureAwait(false);
+                await logger.LogWarningAsync($"O envio anterior de {name} não pode mais ser continuado. Recomeçando.", cancellationToken)
+                    .ConfigureAwait(false);
+                sessionUri = null;
+                confirmed = 0;
+                failures++;
+                await ForgetSessionAsync(localFilePath).ConfigureAwait(false);
                 continue;
             }
 
-            result.ThrowOnFailure();
-            throw new BackupExecutionException($"O upload para o Google Drive não foi concluído. Estado: {result.Status}.");
+            if (!IsRetryableUpload(failure))
+            {
+                await ForgetSessionAsync(localFilePath).ConfigureAwait(false);
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+            }
+
+            // Se avançou desde a última queda, a conta de tentativas recomeça: conexão ruim atrasa, mas não desiste.
+            var sent = result?.BytesSent ?? 0;
+            failures = sent > confirmed ? 1 : failures + 1;
+            confirmed = Math.Max(confirmed, sent);
+            if (failures < maxFailures)
+                await DelayRetryAsync(failures - 1, failure, confirmed, length, cancellationToken).ConfigureAwait(false);
         }
 
         throw new BackupExecutionException(
-            "O upload para o Google Drive falhou depois de várias tentativas.",
+            "O upload para o Google Drive falhou depois de várias tentativas. O arquivo ficou guardado e o envio continua de onde parou na próxima execução.",
             last ?? new InvalidOperationException("Falha de upload sem detalhe."));
+    }
+
+    private Dictionary<string, string> FileProperties(BackupJob job, int expectedEveryHours)
+    {
+        var properties = new Dictionary<string, string>();
+        void Add(string key, string? value) => properties[key] = DriveFileQuery.FitProperty(key, value);
+
+        Add(DriveFileQuery.JobIdProperty, job.Id);
+        Add(DriveFileQuery.JobNameProperty, job.Name);
+        Add(DriveFileQuery.MachineProperty, ComputerName);
+        Add(DriveFileQuery.InstallationProperty, _identity.Id);
+        Add(DriveFileQuery.KindProperty, job.Type == BackupJobType.Database ? RemoteBackupFile.DatabaseKind : RemoteBackupFile.FilesKind);
+        if (expectedEveryHours > 0)
+            Add(DriveFileQuery.IntervalProperty, expectedEveryHours.ToString(CultureInfo.InvariantCulture));
+        return properties;
+    }
+
+    private Task RememberSessionAsync(string localFilePath, long length, string md5, string targetFolderId, BackupJob job, Uri uri) =>
+        sessions is null
+            ? Task.CompletedTask
+            : sessions.SaveAsync(new UploadSession
+            {
+                LocalFile = localFilePath,
+                Length = length,
+                Md5 = md5,
+                JobId = job.Id,
+                TargetFolderId = targetFolderId,
+                SessionUri = uri.AbsoluteUri,
+                StartedAt = DateTimeOffset.Now
+            });
+
+    private Task ForgetSessionAsync(string localFilePath) => sessions?.RemoveAsync(localFilePath) ?? Task.CompletedTask;
+
+    private static bool IsDeadSession(Exception exception) =>
+        exception is GoogleApiException { HttpStatusCode: >= System.Net.HttpStatusCode.BadRequest and < System.Net.HttpStatusCode.InternalServerError } google
+        && google.HttpStatusCode is not (System.Net.HttpStatusCode.TooManyRequests or System.Net.HttpStatusCode.RequestTimeout);
+
+    private static bool IsRetryableUpload(Exception exception) =>
+        GoogleApiRetry.IsTransient(exception)
+        || exception is IOException or TaskCanceledException or TimeoutException
+        || exception is GoogleApiException { HttpStatusCode: System.Net.HttpStatusCode.RequestTimeout };
+
+    /// <inheritdoc />
+    public async Task<int> ResumeInterruptedAsync(CancellationToken cancellationToken = default)
+    {
+        if (sessions is null)
+            return 0;
+
+        var finished = 0;
+        var pending = await sessions.ReadAsync(cancellationToken).ConfigureAwait(false);
+        if (pending.Count == 0)
+            return 0;
+
+        var config = await configService.LoadAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var session in pending)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!File.Exists(session.LocalFile))
+            {
+                await sessions.RemoveAsync(session.LocalFile).ConfigureAwait(false);
+                continue;
+            }
+
+            // Os avulsos do Envio rápido têm o próprio botão Tentar enviar de novo.
+            var job = config.BackupJobs.FirstOrDefault(candidate => string.Equals(candidate.Id, session.JobId, StringComparison.OrdinalIgnoreCase));
+            if (job is null || IsInUse(session.LocalFile))
+                continue;
+
+            if (DateTimeOffset.Now - session.StartedAt > UploadSessionStore.Lifetime)
+            {
+                await sessions.RemoveAsync(session.LocalFile).ConfigureAwait(false);
+                continue;
+            }
+
+            var name = Path.GetFileName(session.LocalFile);
+            try
+            {
+                await UploadAsync(session.LocalFile, job, cancellationToken).ConfigureAwait(false);
+                finished++;
+                if (!job.KeepLocalCopy)
+                    File.Delete(session.LocalFile);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                await logger.LogWarningAsync($"O envio interrompido de {name} ainda não terminou: {exception.Message}", cancellationToken)
+                    .ConfigureAwait(false);
+            }
+        }
+
+        return finished;
+    }
+
+    /// <summary>Outro processo do CloudBackup está enviando este arquivo agora.</summary>
+    private static bool IsInUse(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+            return false;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<DriveQuota?> GetQuotaAsync(CancellationToken cancellationToken = default)
+    {
+        var settings = await LoadSettingsAsync(cancellationToken).ConfigureAwait(false);
+        return await UsingServiceAsync(settings, async service =>
+        {
+            var request = service.About.Get();
+            request.Fields = "storageQuota(limit,usage)";
+            var about = await GoogleApiRetry.ExecuteAsync(() => request.ExecuteAsync(cancellationToken), logger, cancellationToken)
+                .ConfigureAwait(false);
+            return about.StorageQuota?.Usage is long usage ? new DriveQuota(about.StorageQuota.Limit, usage) : null;
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>MD5 em hexadecimal minúsculo, no mesmo formato do campo md5Checksum do Drive.</summary>
@@ -395,9 +563,9 @@ public sealed class GoogleDriveStorageService(
         {
             // Arquivos antigos, enviados antes da configuração de envio, ficam soltos na raiz do destino.
             var query = $"'{DriveFileQuery.Escape(folderId)}' in parents and trashed = false and mimeType != '{FolderMimeType}'";
-            var files = (await ListAsync(service, query, cancellationToken, "nextPageToken, files(id,name,size,createdTime,md5Checksum)")
+            var files = (await ListAsync(service, query, cancellationToken, "nextPageToken, files(id,name,size,createdTime,md5Checksum,appProperties)")
                     .ConfigureAwait(false))
-                .Select(file => new RemoteBackupFile(file.Id, file.Name, file.Size, file.CreatedTimeDateTimeOffset, file.Md5Checksum))
+                .Select(file => ToRemoteFile(file))
                 .ToList();
 
             if (settings.Upload?.IsConfigured == true)
@@ -432,7 +600,40 @@ public sealed class GoogleDriveStorageService(
             Directory.CreateDirectory(directory);
 
         var partial = destinationPath + ".part";
-        await UsingServiceAsync(settings, async service =>
+        try
+        {
+            await DownloadCheckedAsync(settings, file, partial, destinationPath, progress, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            DeletePartial(partial);
+            throw;
+        }
+
+        progress?.Report(1);
+        await logger.LogInformationAsync($"Backup baixado do Google Drive e conferido: {file.Name} → {destinationPath}.", cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private static void DeletePartial(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private Task DownloadCheckedAsync(
+        GoogleDriveSettings settings,
+        RemoteBackupFile file,
+        string partial,
+        string destinationPath,
+        IProgress<double>? progress,
+        CancellationToken cancellationToken) =>
+        UsingServiceAsync(settings, async service =>
         {
             var request = service.Files.Get(file.Id);
             request.SupportsAllDrives = true;
@@ -445,6 +646,7 @@ public sealed class GoogleDriveStorageService(
             await using (var stream = new FileStream(partial, FileMode.Create, FileAccess.Write, FileShare.None))
             {
                 var result = await request.DownloadAsync(stream, cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
                 if (result.Status != Google.Apis.Download.DownloadStatus.Completed)
                 {
                     throw new BackupExecutionException(
@@ -471,12 +673,7 @@ public sealed class GoogleDriveStorageService(
 
             File.Move(partial, destinationPath, overwrite: true);
             return true;
-        }, cancellationToken).ConfigureAwait(false);
-
-        progress?.Report(1);
-        await logger.LogInformationAsync($"Backup baixado do Google Drive e conferido: {file.Name} → {destinationPath}.", cancellationToken)
-            .ConfigureAwait(false);
-    }
+        }, cancellationToken);
 
     private async Task<List<DriveFile>> ListRetentionCandidatesAsync(
         DriveService service,
@@ -500,10 +697,22 @@ public sealed class GoogleDriveStorageService(
         }
 
         // Só arquivos que pertencem de fato a esta tarefa podem ser apagados pela retenção.
-        return files
+        files = files.GroupBy(file => file.Id, StringComparer.Ordinal).Select(group => group.First()).ToList();
+        var mine = files
             .Where(file => DriveFileQuery.BelongsToJob(file.Name, file.AppProperties, job.Id, job.Name))
-            .Where(file => !DriveFileQuery.FromOtherComputer(file.AppProperties, ComputerName))
+            .Where(file => !DriveFileQuery.FromOtherInstallation(file.AppProperties, _identity.Id, ComputerName))
             .ToList();
+
+        // Outro computador ativo com o mesmo nome: um arquivo antigo, sem identificador, pode ser dele e fica.
+        var sameName = MachineAnalyzer.FindConflicts(files.Select(file => ToRemoteFile(file)).ToList(), DateTimeOffset.Now);
+        if (!sameName.Contains(_identity.Id))
+            return mine;
+
+        await logger.LogWarningAsync(
+                $"Outro computador com o mesmo nome ({ComputerName}) envia o backup '{job.Name}' para esta pasta. Os backups dele não serão apagados. Troque o nome de um dos dois.",
+                cancellationToken)
+            .ConfigureAwait(false);
+        return mine.Where(file => DriveFileQuery.Property(file.AppProperties, DriveFileQuery.InstallationProperty).Length > 0).ToList();
     }
 
     private async Task<List<DriveFile>> ListAsync(DriveService service, string query, CancellationToken cancellationToken, string? fields = null)
@@ -546,6 +755,7 @@ public sealed class GoogleDriveStorageService(
         {
             HttpClientInitializer = credential,
             ApplicationName = "CloudBackup Portable",
+            HttpClientFactory = HttpClientFactory,
             DefaultExponentialBackOffPolicy = ExponentialBackOffPolicy.Exception | ExponentialBackOffPolicy.UnsuccessfulResponse503
         });
 
@@ -567,11 +777,11 @@ public sealed class GoogleDriveStorageService(
         return config.GoogleDrive ?? new GoogleDriveSettings();
     }
 
-    private async Task DelayRetryAsync(int attempt, Exception exception, CancellationToken cancellationToken)
+    private async Task DelayRetryAsync(int attempt, Exception exception, long sent, long total, CancellationToken cancellationToken)
     {
-        var seconds = (int)Math.Pow(2, attempt);
+        var seconds = (int)Math.Min(60, Math.Pow(2, attempt));
         await logger.LogWarningAsync(
-                $"Upload interrompido ({StatusOf(exception)}). Nova tentativa em {seconds.ToString(CultureInfo.InvariantCulture)}s.",
+                $"Upload interrompido em {UsageText.Bytes(sent)} de {UsageText.Bytes(total)} ({StatusOf(exception)}). Nova tentativa em {seconds.ToString(CultureInfo.InvariantCulture)}s, de onde parou.",
                 cancellationToken)
             .ConfigureAwait(false);
         await Task.Delay(TimeSpan.FromSeconds(seconds), cancellationToken).ConfigureAwait(false);
@@ -717,7 +927,7 @@ public sealed class GoogleDriveStorageService(
             var (id, path, depth) = pending.Dequeue();
             visited++;
             var items = await ListAsync(service, DriveFileQuery.Children(id), cancellationToken,
-                    "nextPageToken, files(id,name,size,createdTime,md5Checksum,mimeType)")
+                    "nextPageToken, files(id,name,size,createdTime,md5Checksum,mimeType,appProperties)")
                 .ConfigureAwait(false);
             foreach (var item in items)
             {
@@ -728,7 +938,7 @@ public sealed class GoogleDriveStorageService(
                     continue;
                 }
 
-                results.Add(new RemoteBackupFile(item.Id, item.Name, item.Size, item.CreatedTimeDateTimeOffset, item.Md5Checksum, path));
+                results.Add(ToRemoteFile(item, path));
             }
         }
 
@@ -747,14 +957,20 @@ public sealed class GoogleDriveStorageService(
         return "application/octet-stream";
     }
 
-    private static string TrimProperty(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return string.Empty;
-
-        var trimmed = value.Trim();
-        return trimmed.Length <= 120 ? trimmed : trimmed[..120];
-    }
+    private static RemoteBackupFile ToRemoteFile(DriveFile file, string folder = "") =>
+        new(file.Id, file.Name, file.Size, file.CreatedTimeDateTimeOffset, file.Md5Checksum, folder)
+        {
+            JobId = DriveFileQuery.Property(file.AppProperties, DriveFileQuery.JobIdProperty),
+            JobName = DriveFileQuery.Property(file.AppProperties, DriveFileQuery.JobNameProperty),
+            Machine = DriveFileQuery.Property(file.AppProperties, DriveFileQuery.MachineProperty),
+            InstallationId = DriveFileQuery.Property(file.AppProperties, DriveFileQuery.InstallationProperty),
+            Kind = DriveFileQuery.Property(file.AppProperties, DriveFileQuery.KindProperty),
+            ExpectedEveryHours = int.TryParse(
+                DriveFileQuery.Property(file.AppProperties, DriveFileQuery.IntervalProperty),
+                NumberStyles.None,
+                CultureInfo.InvariantCulture,
+                out var hours) ? hours : 0
+        };
 
     /// <summary>
     /// 404 na pasta de destino quase sempre é conta errada: a pasta é de outra conta Google

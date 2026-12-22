@@ -39,5 +39,8 @@ public enum AppSection
     Update = 10,
 
     /// <summary>Restaurar um backup num banco PostgreSQL.</summary>
-    DbRestore = 11
+    DbRestore = 11,
+
+    /// <summary>Situação das máquinas que mandam backup para a pasta.</summary>
+    Machines = 12
 }

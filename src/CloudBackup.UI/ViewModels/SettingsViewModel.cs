@@ -123,6 +123,14 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
     [ObservableProperty]
     private bool _notifyOnSuccess;
 
+    /// <summary>Avisar quando outra máquina da pasta parar de mandar backup.</summary>
+    [ObservableProperty]
+    private bool _notifyOnLateMachine = true;
+
+    /// <summary>Dias sem backup para considerar atraso.</summary>
+    [ObservableProperty]
+    private decimal? _lateAfterDays = 2;
+
     /// <summary>Gravar senhas cifradas (Windows).</summary>
     [ObservableProperty]
     private bool _protectPasswords = true;
@@ -162,7 +170,7 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
         return !HasUnsavedChanges;
     }
 
-    private string Snapshot() => string.Join("\u001f", PgDumpPath, PsqlPath, MySqlDumpPath, MySqlPath, PostgresHost, PostgresPort, PostgresUsername, PostgresPassword, NotifyOnFailure, NotifyOnSuccess, ProtectPasswords, PasswordsTravelWithFolder);
+    private string Snapshot() => string.Join("\u001f", PgDumpPath, PsqlPath, MySqlDumpPath, MySqlPath, PostgresHost, PostgresPort, PostgresUsername, PostgresPassword, NotifyOnFailure, NotifyOnSuccess, NotifyOnLateMachine, LateAfterDays, ProtectPasswords, PasswordsTravelWithFolder);
 
     /// <summary>pg_dump.</summary>
     [ObservableProperty]
@@ -226,6 +234,8 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
         PasswordsTravelWithFolder = workspace.PasswordsTravelWithFolder;
         NotifyOnFailure = config.Notifications?.NotifyOnFailure ?? true;
         NotifyOnSuccess = config.Notifications?.NotifyOnSuccess ?? false;
+        NotifyOnLateMachine = config.Notifications?.NotifyOnLateMachine ?? true;
+        LateAfterDays = config.Notifications?.LateAfterDays ?? 2;
         HasLoaded = true;
         _saved = Snapshot();
         RefreshCommands();
@@ -337,11 +347,11 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
                 ProtectPasswords = ProtectPasswords,
                 PasswordsTravelWithFolder = PasswordsTravelWithFolder
             };
-            config.Notifications = new NotificationSettingsDto
-            {
-                NotifyOnFailure = NotifyOnFailure,
-                NotifyOnSuccess = NotifyOnSuccess
-            };
+            config.Notifications ??= new NotificationSettingsDto();
+            config.Notifications.NotifyOnFailure = NotifyOnFailure;
+            config.Notifications.NotifyOnSuccess = NotifyOnSuccess;
+            config.Notifications.NotifyOnLateMachine = NotifyOnLateMachine;
+            config.Notifications.LateAfterDays = (int)Math.Clamp(LateAfterDays ?? 2, 0, 365);
             ApplyPostgres(config);
             var saved = await _store.SaveAsync(config);
             if (!saved.Success)

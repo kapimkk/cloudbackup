@@ -6,6 +6,7 @@ using CloudBackup.Domain.Backups;
 using CloudBackup.Domain.Configuration;
 using CloudBackup.Domain.Database;
 using CloudBackup.Domain.Enums;
+using CloudBackup.Domain.Monitoring;
 
 namespace CloudBackup.Application.Orchestration;
 
@@ -20,7 +21,10 @@ public sealed class BackupOrchestrator(
     IEnumerable<IBackupStrategy> strategies,
     ICompressionService compression,
     ICloudStorageService cloudStorage,
-    IBackupWorkspace workspace) : IBackupOrchestrator
+    IBackupWorkspace workspace,
+    IArchiveProtector? protector = null,
+    IBackupHistoryStore? history = null,
+    IInterruptedUploadService? interrupted = null) : IBackupOrchestrator
 {
     private readonly IReadOnlyList<IBackupStrategy> _strategies = strategies.ToList();
 
@@ -76,6 +80,7 @@ public sealed class BackupOrchestrator(
         IReadOnlyList<BackupJob> selected,
         CancellationToken cancellationToken)
     {
+        await FinishInterruptedUploadsAsync(cancellationToken).ConfigureAwait(false);
         var artifacts = new List<BackupArtifactResult>(selected.Count);
         foreach (var job in selected)
         {
@@ -90,11 +95,79 @@ public sealed class BackupOrchestrator(
         return BackupRunResult.Finished(selected.Count, message, artifacts);
     }
 
+    /// <summary>Termina primeiro o que ficou pela metade. Uma falha aqui não impede os backups de agora.</summary>
+    private async Task FinishInterruptedUploadsAsync(CancellationToken cancellationToken)
+    {
+        if (interrupted is null)
+            return;
+
+        try
+        {
+            var finished = await interrupted.ResumeInterruptedAsync(cancellationToken).ConfigureAwait(false);
+            if (finished > 0)
+            {
+                await logger.LogInformationAsync(
+                        $"{finished.ToString(CultureInfo.InvariantCulture)} envio(s) interrompido(s) foram concluídos.",
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            await logger.LogWarningAsync("Não foi possível continuar os envios interrompidos: " + exception.Message, cancellationToken)
+                .ConfigureAwait(false);
+        }
+    }
+
+    private async Task<string> ProtectIfNeededAsync(BackupJob job, string path, CancellationToken cancellationToken)
+    {
+        if (!job.EncryptZip)
+            return path;
+
+        // Sem senha disponível (cofre trancado, por exemplo) o backup falha: nunca vai aberto quando pediram senha.
+        if (protector is null || string.IsNullOrEmpty(job.ZipPassword))
+        {
+            File.Delete(path);
+            throw new Domain.Exceptions.BackupExecutionException(
+                "O backup pede senha no ZIP, mas a senha não está disponível. Abra 2. Backups e digite a senha de novo. Nada foi enviado.");
+        }
+
+        return await protector.ProtectAsync(path, job.ZipPassword, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task RecordAsync(BackupJob job, DateTimeOffset startedAt, TimeSpan total, TimeSpan upload, long size, string? failure)
+    {
+        if (history is null)
+            return;
+
+        await history.AppendAsync(
+                new BackupHistoryEntry
+                {
+                    JobId = job.Id,
+                    JobName = job.Name,
+                    StartedAt = startedAt,
+                    DurationSeconds = Math.Round(total.TotalSeconds, 1),
+                    UploadSeconds = Math.Round(upload.TotalSeconds, 1),
+                    SizeBytes = size,
+                    Succeeded = failure is null,
+                    Encrypted = job.EncryptZip,
+                    Message = failure ?? string.Empty
+                },
+                CancellationToken.None)
+            .ConfigureAwait(false);
+    }
+
     private async Task<BackupArtifactResult> ExecuteJobAsync(BackupJob job, CancellationToken cancellationToken)
     {
         var started = Stopwatch.StartNew();
         var stamp = DateTimeOffset.Now;
         string? working = null;
+        var uploading = new Stopwatch();
+        long size = 0;
 
         try
         {
@@ -106,19 +179,23 @@ public sealed class BackupOrchestrator(
 
             var prepared = await strategy.PrepareSourceArtifactAsync(job, working, cancellationToken).ConfigureAwait(false);
             var finalPath = await PublishArtifactAsync(job, prepared.Path, stamp, cancellationToken).ConfigureAwait(false);
-            var size = new FileInfo(finalPath).Length;
+            finalPath = await ProtectIfNeededAsync(job, finalPath, cancellationToken).ConfigureAwait(false);
+            size = new FileInfo(finalPath).Length;
             if (size <= 0)
                 throw new Domain.Exceptions.BackupExecutionException($"O artefato final ficou vazio: {finalPath}");
 
+            uploading.Start();
             await cloudStorage.UploadAsync(finalPath, job, cancellationToken).ConfigureAwait(false);
+            uploading.Stop();
             await DeleteLocalCopyIfNeededAsync(job, finalPath, cancellationToken).ConfigureAwait(false);
             await ApplyRetentionSafelyAsync(job, cancellationToken).ConfigureAwait(false);
 
             started.Stop();
             await logger.LogInformationAsync(
-                    $"Tarefa '{job.Name}' concluída. Artefato: {finalPath}. Tamanho: {size.ToString(CultureInfo.InvariantCulture)} bytes. Duração: {started.Elapsed}.",
+                    $"Tarefa '{job.Name}' concluída. Artefato: {finalPath}. Tamanho: {UsageText.Bytes(size)}. Duração: {UsageText.Duration(started.Elapsed)} (envio: {UsageText.Duration(uploading.Elapsed)}).",
                     cancellationToken)
                 .ConfigureAwait(false);
+            await RecordAsync(job, stamp, started.Elapsed, uploading.Elapsed, size, failure: null).ConfigureAwait(false);
             return BackupArtifactResult.Ok(job.Id, job.Name, finalPath, size, started.Elapsed, prepared.Warning);
         }
         catch (OperationCanceledException)
@@ -129,6 +206,7 @@ public sealed class BackupOrchestrator(
         {
             started.Stop();
             await logger.LogErrorAsync($"Tarefa '{job.Name}' falhou.", exception, cancellationToken).ConfigureAwait(false);
+            await RecordAsync(job, stamp, started.Elapsed, uploading.Elapsed, size, exception.Message).ConfigureAwait(false);
             return BackupArtifactResult.Fail(job.Id, job.Name, started.Elapsed, exception.Message);
         }
         finally
@@ -321,6 +399,11 @@ public sealed class BackupOrchestrator(
             {
                 builder.Append(" → ");
                 builder.Append(artifact.FinalFilePath);
+                builder.Append(" (");
+                builder.Append(UsageText.Bytes(artifact.FileSizeBytes));
+                builder.Append(" em ");
+                builder.Append(UsageText.Duration(artifact.Duration));
+                builder.Append(')');
                 if (!string.IsNullOrWhiteSpace(artifact.Warning))
                 {
                     builder.Append(". ");

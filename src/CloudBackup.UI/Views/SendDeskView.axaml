@@ -40,6 +40,16 @@
             <Button Classes="primary" HorizontalAlignment="Left" Content="Gerar dump e enviar" Command="{Binding SendPostgresCommand}"/>
           </StackPanel>
         </Border>
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <CheckBox Content="Colocar senha no ZIP destes envios (AES-256)" IsChecked="{Binding UsePassword, Mode=TwoWay}"/>
+            <StackPanel Spacing="8" IsVisible="{Binding UsePassword}">
+              <TextBox Text="{Binding ZipPassword, Mode=TwoWay}" PasswordChar="•" Watermark="Senha do ZIP (mínimo 10 caracteres)"/>
+              <TextBox Text="{Binding ZipPasswordConfirm, Mode=TwoWay}" PasswordChar="•" Watermark="Repita a senha"/>
+              <TextBlock TextWrapping="Wrap" Foreground="#FFD98A" Text="Esta senha não fica salva. Anote: sem ela não há como abrir o arquivo."/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
       </StackPanel>
     </ScrollViewer>
 
