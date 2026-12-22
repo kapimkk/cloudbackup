@@ -239,7 +239,15 @@ public partial class BackupJobItemViewModel : ObservableObject
     public void SetEngines(IReadOnlyList<EngineOption> engines)
     {
         ArgumentNullException.ThrowIfNull(engines);
-        var list = engines.ToList();
+
+        // Cada tarefa tem as próprias opções: com a mesma instância em duas tarefas, trocar de tarefa
+        // trocava a lista do combo sem avisar que a escolha mudou, e o campo ficava em branco.
+        var list = engines.Select(engine => new EngineOption
+        {
+            Key = engine.Key,
+            Label = engine.Label,
+            CommandTemplate = engine.CommandTemplate
+        }).ToList();
         if (!string.IsNullOrWhiteSpace(EngineKey)
             && list.All(engine => !engine.Key.Equals(EngineKey, StringComparison.OrdinalIgnoreCase)))
         {
@@ -253,10 +261,12 @@ public partial class BackupJobItemViewModel : ObservableObject
 
         _applying = true;
         Engines = list;
+
+        // A lista chega ao combo antes da escolha; na ordem inversa ele descarta um item que ainda não conhece.
+        OnPropertyChanged(nameof(Engines));
         SelectedEngine = list.FirstOrDefault(engine => engine.Key.Equals(EngineKey, StringComparison.OrdinalIgnoreCase))
             ?? list.FirstOrDefault();
         _applying = false;
-        OnPropertyChanged(nameof(Engines));
         OnPropertyChanged(nameof(CommandPreview));
     }
 

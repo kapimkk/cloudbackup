@@ -67,7 +67,7 @@ public partial class HomeViewModel : ObservableObject
             if (_scheduler.PathMismatchWarning)
                 return "A pasta do aplicativo mudou de lugar. Abra Agendamento e atualize o caminho.";
             if (ScheduleDone)
-                return "Automático: " + _scheduler.ScheduleSummary + ".";
+                return "Automático: " + _scheduler.ScheduleSummary.TrimEnd('.') + ".";
             if (_scheduler.IsRegistered && !_scheduler.IsEnabledInOs)
                 return "A tarefa está desativada no Windows e não roda. Abra Agendamento e clique em Ativar agendamento.";
             if (_scheduler.ScheduleEnabled && !_scheduler.IsRegistered)

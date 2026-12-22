@@ -239,6 +239,12 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
         HasLoaded = true;
         _saved = Snapshot();
         RefreshCommands();
+
+        // A tela é montada antes de a senha mestra ser criada ou digitada; sem isto ficaria o estado antigo.
+        OnPropertyChanged(nameof(HasVault));
+        OnPropertyChanged(nameof(VaultStatusText));
+        ChangeMasterPasswordCommand.NotifyCanExecuteChanged();
+        LockThisComputerCommand.NotifyCanExecuteChanged();
         await CommandTemplates.LoadAsync();
     }
 

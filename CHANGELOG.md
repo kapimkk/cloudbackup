@@ -2,6 +2,12 @@
 
 Cada push na `main` gera uma versão (número automático). Para escrever a nota de uma versão, crie a seção `## [X.Y.Z]` com o número que ela vai receber; sem seção, a nota lista os commits desde a versão anterior.
 
+## [1.4.13]
+
+- Correção: em 2. Backups, *Tipo de banco* aparecia em branco mesmo com o banco configurado. Era só a exibição; a configuração e os backups não mudaram.
+- Correção: logo depois de criar a senha mestra, Configurações ainda dizia que ela não existia e escondia *Trocar senha mestra* e *Trancar este computador* até reabrir o programa.
+- Início: ponto final repetido no texto do agendamento.
+
 ## [1.4.12]
 
 - **Visual mais simples.** Saíram as legendas embaixo de cada item do menu e dos títulos, o logo em degradê, os ícones coloridos, as etiquetas arredondadas e os cartões. As telas usam cinza neutro, listas simples e linhas separando as seções.
