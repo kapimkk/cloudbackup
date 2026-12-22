@@ -4,9 +4,7 @@
              x:Class="CloudBackup.UI.Views.DbRestoreView"
              x:DataType="vm:DbRestoreViewModel">
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Spacing="14" MaxWidth="760" HorizontalAlignment="Left">
-      <TextBlock Classes="muted" TextWrapping="Wrap"
-                 Text="Coloque um backup de volta num banco PostgreSQL desta máquina (o mesmo que aparece no pgAdmin): num banco que já existe ou num banco novo. O backup pode vir direto do Drive ou de um arquivo deste computador."/>
+    <StackPanel Spacing="18" Width="740" HorizontalAlignment="Left">
 
       <Border Classes="card">
         <StackPanel Spacing="10">
@@ -36,7 +34,7 @@
             <Button Grid.Column="1" Margin="8,0,0,0" Content="Escolher arquivo..." Command="{Binding PickFileCommand}"/>
           </Grid>
           <StackPanel Spacing="6" IsVisible="{Binding HasRecentFiles}">
-            <TextBlock Classes="field-label" Text="Ou um backup já baixado do Drive (pasta restaurados)"/>
+            <TextBlock Classes="field-label" Text="Ou um já baixado"/>
             <ComboBox ItemsSource="{Binding RecentFiles}" SelectedItem="{Binding SelectedRecent, Mode=TwoWay}" HorizontalAlignment="Stretch"
                       PlaceholderText="Escolher da lista">
               <ComboBox.ItemTemplate>
@@ -48,7 +46,7 @@
           </StackPanel>
           <TextBlock Classes="muted" Text="{Binding FileDescription}" TextWrapping="Wrap"/>
           <StackPanel Spacing="6" IsVisible="{Binding NeedsPassword}">
-            <TextBlock Classes="field-label" Text="Senha do ZIP (em branco usa as senhas salvas nos backups)"/>
+            <TextBlock Classes="field-label" Text="Senha do ZIP (em branco usa as senhas salvas)"/>
             <TextBox Text="{Binding ZipPassword, Mode=TwoWay}" PasswordChar="•"/>
           </StackPanel>
           <StackPanel Spacing="6" IsVisible="{Binding HasManyEntries}">
@@ -61,7 +59,6 @@
       <Border Classes="card">
         <StackPanel Spacing="10">
           <TextBlock Classes="step-title" Text="2. Servidor PostgreSQL"/>
-          <TextBlock Classes="muted" TextWrapping="Wrap" Text="Vem preenchido com o PostgreSQL de Configurações. A senha usada aqui não é salva."/>
           <Grid ColumnDefinitions="*,140">
             <StackPanel Spacing="6" Margin="0,0,12,0">
               <TextBlock Classes="field-label" Text="Host"/>
@@ -102,7 +99,7 @@
           <RadioButton GroupName="destino" Content="Criar banco novo" IsChecked="{Binding UseNewDatabase, Mode=TwoWay}"/>
           <StackPanel Spacing="6" Margin="28,0,0,0" IsVisible="{Binding UseNewDatabase}">
             <TextBox Text="{Binding NewDatabaseName, Mode=TwoWay}" Watermark="nome_do_banco"/>
-            <TextBlock Text="{Binding NewNameProblem}" Foreground="#FF8A8A" TextWrapping="Wrap"/>
+            <TextBlock Classes="error" Text="{Binding NewNameProblem}"/>
           </StackPanel>
         </StackPanel>
       </Border>
@@ -110,10 +107,9 @@
       <Border Classes="card">
         <StackPanel Spacing="10">
           <TextBlock Classes="step-title" Text="4. Opções"/>
-          <CheckBox Content="Ignorar dono e permissões do backup (recomendado ao restaurar em outro servidor)" IsChecked="{Binding SkipOwnership, Mode=TwoWay}"/>
+          <CheckBox Content="Ignorar dono e permissões do backup" ToolTip.Tip="Recomendado ao restaurar em outro servidor." IsChecked="{Binding SkipOwnership, Mode=TwoWay}"/>
           <CheckBox Content="Tudo ou nada: qualquer erro desfaz a restauração inteira" IsChecked="{Binding SingleTransaction, Mode=TwoWay}"/>
           <Button Classes="primary" HorizontalAlignment="Left" Content="Restaurar banco" Command="{Binding RestoreCommand}"/>
-          <TextBlock Classes="muted" TextWrapping="Wrap" Text="Durante a restauração aparece o botão Cancelar no topo da janela."/>
         </StackPanel>
       </Border>
     </StackPanel>

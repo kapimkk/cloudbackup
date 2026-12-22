@@ -2,7 +2,7 @@
 
 A conta é configurada dentro do programa, sem editar arquivos. Abra `CloudBackup.exe` e, no menu lateral, em **Configurar backup**, clique em **1. Google Drive**. O módulo **Ajuda** tem o mesmo passo a passo resumido (tópico *Conectar o Google Drive*).
 
-A tela tem cinco blocos: **1. Como entrar no Google**, **2. Credencial**, **3. Pasta do Drive onde os backups vão ficar**, **4. Configuração de envio** e **5. Conectar e conferir**. No topo, **Situação da conta** diz o que ainda falta.
+A tela tem cinco blocos: **1. Como entrar no Google**, **2. Credencial**, **3. Pasta do Drive**, **4. Configuração de envio** e **5. Conectar**. A linha do topo diz o que ainda falta.
 
 Há dois modos, no bloco 1:
 
@@ -11,11 +11,11 @@ Há dois modos, no bloco 1:
 | Minha conta Google (OAuth) | `client_secret` de um app para computador | Gmail comum, ou quando a organização bloqueia chave de conta de serviço |
 | Conta de serviço | `credentials/chaves.json` | Google Workspace, quando o console deixa criar a chave JSON. Detalhes em `docs/chaves-json.md` |
 
-No bloco 2 dá para **Escolher arquivo...** ou marcar **Não tenho o arquivo: vou colar os dados aqui** e colar Client ID e Client secret (OAuth) ou e-mail e chave privada (conta de serviço). Com **Guardar uma cópia na pasta do aplicativo** marcado, o arquivo vai para `credentials/` e a pasta continua portátil.
+No bloco 2 dá para **Escolher arquivo...** ou marcar **Não tenho o arquivo, vou colar os dados** e colar Client ID e Client secret (OAuth) ou e-mail e chave privada (conta de serviço). Com **Guardar uma cópia na pasta do aplicativo** marcado, o arquivo vai para `credentials/` e a pasta continua portátil.
 
 Um link `https://drive.google.com/drive/u/0/folders/...` ou `https://drive.google.com/drive/folders/...` no bloco 3 vira só o ID da pasta.
 
-**4. Configuração de envio** é obrigatória: digite o nome da pasta dos backups (ex.: *Backups Empresa*). O CloudBackup cria essa pasta dentro da pasta do bloco 3 e guarda tudo o que enviar dentro dela. Se já existir uma pasta com o mesmo nome, ele pergunta se deve usá-la ou se você quer outro nome. Marque as subpastas que quiser (por computador, por tipo, por backup, por mês); o quadro *Onde um backup vai ficar* mostra o caminho.
+**4. Configuração de envio** é obrigatória: digite o nome da pasta dos backups (ex.: *Backups Empresa*). O CloudBackup cria essa pasta dentro da pasta do bloco 3 e guarda tudo o que enviar dentro dela. Se já existir uma pasta com o mesmo nome, ele pergunta se deve usá-la ou se você quer outro nome. Marque as subpastas que quiser (por computador, por tipo, por backup, por mês); a linha *Onde um backup vai ficar* mostra o caminho.
 
 **Autorizar no navegador**, **Testar conexão** e **Só salvar** gravam o formulário em `config.json` antes de falar com o Google. Na primeira autorização OAuth, a pasta de envio é conferida logo depois que o navegador confirma o acesso.
 

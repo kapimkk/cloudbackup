@@ -4,58 +4,29 @@
              x:Class="CloudBackup.UI.Views.UpdateView"
              x:DataType="vm:UpdateViewModel">
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Spacing="16" MaxWidth="900" HorizontalAlignment="Left">
+    <StackPanel Spacing="16" Width="740" HorizontalAlignment="Left">
 
-      <Border Classes="card hero">
-        <Grid ColumnDefinitions="*,Auto">
-          <StackPanel Spacing="8">
-            <TextBlock Text="Mantenha o CloudBackup em dia" FontSize="20" FontWeight="SemiBold"/>
-            <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="Busca a versão mais nova, confere o arquivo e troca só o programa. Configurações, contas, backups, logs e agendamentos ficam como estão."/>
-            <StackPanel Orientation="Horizontal" Spacing="18" Margin="0,6,0,0">
-              <StackPanel Spacing="2">
-                <TextBlock Classes="muted" FontSize="11" Text="VERSÃO EM USO"/>
-                <TextBlock Text="{Binding CurrentVersion}" FontSize="18" FontWeight="SemiBold"/>
-              </StackPanel>
-              <StackPanel Spacing="2" IsVisible="{Binding LatestVersion, Converter={x:Static ObjectConverters.IsNotNull}}">
-                <TextBlock Classes="muted" FontSize="11" Text="ÚLTIMA VERSÃO"/>
-                <TextBlock Text="{Binding LatestVersion}" FontSize="18" FontWeight="SemiBold"/>
-              </StackPanel>
-              <StackPanel Spacing="2">
-                <TextBlock Classes="muted" FontSize="11" Text="SISTEMA"/>
-                <TextBlock Text="{Binding RuntimeId}" FontSize="18" FontWeight="SemiBold"/>
-              </StackPanel>
-            </StackPanel>
-          </StackPanel>
-          <StackPanel Grid.Column="1" Spacing="10" VerticalAlignment="Center" Margin="20,0,0,0">
-            <Button Classes="primary" Command="{Binding UpdateNowCommand}" IsVisible="{Binding IsUpdateAvailable}"
-                    HorizontalAlignment="Stretch" Padding="20,12">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <PathIcon Data="{StaticResource IconDownload}" Width="16" Height="16" Foreground="White"/>
-                <TextBlock Text="Atualizar agora" FontWeight="SemiBold"/>
-              </StackPanel>
-            </Button>
-            <Button Command="{Binding CheckCommand}" HorizontalAlignment="Stretch" Padding="20,10">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <PathIcon Data="{StaticResource IconUpdate}" Width="16" Height="16"/>
-                <TextBlock Text="Procurar atualização"/>
-              </StackPanel>
-            </Button>
-          </StackPanel>
-        </Grid>
-      </Border>
+      <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto">
+        <TextBlock Text="Versão em uso" Foreground="#A0A0A0" Margin="0,0,0,6"/>
+        <TextBlock Grid.Column="1" Text="{Binding CurrentVersion}"/>
+        <TextBlock Grid.Row="1" Text="Última versão" Foreground="#A0A0A0" Margin="0,0,0,6" IsVisible="{Binding LatestVersion, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding LatestVersion}" IsVisible="{Binding LatestVersion, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+        <TextBlock Grid.Row="2" Text="Sistema" Foreground="#A0A0A0"/>
+        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding RuntimeId}"/>
+      </Grid>
 
-      <Border Classes="card">
-        <StackPanel Spacing="10">
-          <TextBlock Text="{Binding Status}" TextWrapping="Wrap" FontWeight="SemiBold"/>
-          <ProgressBar IsVisible="{Binding IsDownloading}" Minimum="0" Maximum="100" Value="{Binding DownloadProgress}"/>
-          <ProgressBar IsVisible="{Binding IsBusy}" IsIndeterminate="True"/>
-        </StackPanel>
-      </Border>
+      <TextBlock Text="{Binding Status}" TextWrapping="Wrap"/>
+      <ProgressBar IsVisible="{Binding IsDownloading}" Minimum="0" Maximum="100" Value="{Binding DownloadProgress}"/>
+      <ProgressBar IsVisible="{Binding IsBusy}" IsIndeterminate="True"/>
+
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Classes="primary" Content="Atualizar agora" Command="{Binding UpdateNowCommand}" IsVisible="{Binding IsUpdateAvailable}"/>
+        <Button Content="Procurar atualização" Command="{Binding CheckCommand}"/>
+      </StackPanel>
 
       <Border Classes="card" IsVisible="{Binding HasNotes}">
         <StackPanel Spacing="8">
-          <TextBlock Text="O que mudou" FontSize="15" FontWeight="SemiBold"/>
+          <TextBlock Classes="step-title" Text="O que mudou"/>
           <TextBlock Classes="muted" Text="{Binding PublishedAt, StringFormat='Publicada em {0}'}"
                      IsVisible="{Binding PublishedAt, Converter={x:Static ObjectConverters.IsNotNull}}"/>
           <SelectableTextBlock Text="{Binding ReleaseNotes}" TextWrapping="Wrap" LineHeight="20"/>

@@ -140,9 +140,6 @@ public partial class BackupJobItemViewModel : ObservableObject
     /// <summary>Rótulo curto do tipo.</summary>
     public string TypeLabel => IsDatabaseJob ? "Banco" : "Arquivos";
 
-    /// <summary>Rótulo curto da lista.</summary>
-    public string StatusLabel => IsEnabled ? "Habilitada" : "Desligada";
-
     /// <summary>A lista de bancos aceita marcação.</summary>
     public bool CanSelectDatabases => !BackupAllDatabases;
 
@@ -435,11 +432,6 @@ public partial class BackupJobItemViewModel : ObservableObject
         OnPropertyChanged(nameof(IsDatabaseJob));
         OnPropertyChanged(nameof(IsFileJob));
         OnPropertyChanged(nameof(TypeLabel));
-    }
-
-    partial void OnIsEnabledChanged(bool value)
-    {
-        OnPropertyChanged(nameof(StatusLabel));
     }
 
     partial void OnSelectedEngineChanged(EngineOption? value)

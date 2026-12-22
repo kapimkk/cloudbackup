@@ -8,25 +8,21 @@ namespace CloudBackup.UI.ViewModels;
 public sealed partial class NavigationItem : ObservableObject
 {
     /// <summary>Cria o item.</summary>
-    public NavigationItem(string title, string caption, AppSection section, string icon)
+    public NavigationItem(string title, string caption, AppSection section)
     {
         Title = title;
         Caption = caption;
         Section = section;
-        Icon = icon;
     }
 
     /// <summary>Nome do módulo.</summary>
     public string Title { get; }
 
-    /// <summary>Frase curta abaixo do nome.</summary>
+    /// <summary>Dica ao passar o mouse.</summary>
     public string Caption { get; }
 
     /// <summary>Tela aberta.</summary>
     public AppSection Section { get; }
-
-    /// <summary>Chave do ícone em App.axaml.</summary>
-    public string Icon { get; }
 
     /// <summary>Tela aberta agora.</summary>
     [ObservableProperty]
@@ -71,19 +67,15 @@ public sealed partial class NavigationItem : ObservableObject
 public sealed partial class NavigationGroup : ObservableObject
 {
     /// <summary>Cria o grupo.</summary>
-    public NavigationGroup(string title, string icon, bool isStandalone, params NavigationItem[] items)
+    public NavigationGroup(string title, bool isStandalone, params NavigationItem[] items)
     {
         Title = title;
-        Icon = icon;
         IsStandalone = isStandalone;
         Items = new ObservableCollection<NavigationItem>(items);
     }
 
-    /// <summary>Título em maiúsculas.</summary>
+    /// <summary>Título do grupo.</summary>
     public string Title { get; }
-
-    /// <summary>Chave do ícone.</summary>
-    public string Icon { get; }
 
     /// <summary>Item solto, sem cabeçalho (Início, Ajuda).</summary>
     public bool IsStandalone { get; }
@@ -112,24 +104,24 @@ public sealed partial class NavigationGroup : ObservableObject
     {
         return
         [
-            new("Início", "IconHome", true,
-                new NavigationItem("Início", "Resumo e próximos passos", AppSection.Home, "IconHome")),
-            new("Configurar backup", "IconCloudUpload", false,
-                new NavigationItem("1. Google Drive", "Conectar a conta", AppSection.GoogleDrive, "IconCloud") { ShowStatus = true },
-                new NavigationItem("2. Backups", "O que copiar", AppSection.Jobs, "IconDatabase") { ShowStatus = true },
-                new NavigationItem("3. Agendamento", "Quando copiar", AppSection.Schedule, "IconClock") { ShowStatus = true }),
-            new("Ferramentas", "IconWrench", false,
-                new NavigationItem("Envio rápido", "Mandar algo agora", AppSection.Send, "IconSend"),
-                new NavigationItem("Restaurar", "Baixar um backup do Drive", AppSection.Restore, "IconDownload"),
-                new NavigationItem("Restaurar banco", "Voltar um backup no PostgreSQL", AppSection.DbRestore, "IconDatabase"),
-                new NavigationItem("Situação das máquinas", "Quem está em dia", AppSection.Machines, "IconMachines"),
-                new NavigationItem("Limpeza de logs", "Apagar logs antigos", AppSection.LogCleanup, "IconBroom")),
-            new("Sistema", "IconCog", false,
-                new NavigationItem("Configurações", "PostgreSQL, avisos e permissões", AppSection.Settings, "IconCog"),
-                new NavigationItem("Registros", "Histórico e detalhes", AppSection.Logs, "IconDocument"),
-                new NavigationItem("Atualizar sistema", "Instalar a versão nova", AppSection.Update, "IconUpdate")),
-            new("Ajuda", "IconHelp", true,
-                new NavigationItem("Ajuda", "Passo a passo do que fazer", AppSection.Help, "IconHelp"))
+            new("Início", true,
+                new NavigationItem("Início", "Resumo e próximos passos", AppSection.Home)),
+            new("Configurar backup", false,
+                new NavigationItem("1. Google Drive", "Conectar a conta", AppSection.GoogleDrive) { ShowStatus = true },
+                new NavigationItem("2. Backups", "O que copiar", AppSection.Jobs) { ShowStatus = true },
+                new NavigationItem("3. Agendamento", "Quando copiar", AppSection.Schedule) { ShowStatus = true }),
+            new("Ferramentas", false,
+                new NavigationItem("Envio rápido", "Mandar algo agora", AppSection.Send),
+                new NavigationItem("Restaurar", "Baixar um backup do Drive", AppSection.Restore),
+                new NavigationItem("Restaurar banco", "Voltar um backup no PostgreSQL", AppSection.DbRestore),
+                new NavigationItem("Situação das máquinas", "Quem está em dia", AppSection.Machines),
+                new NavigationItem("Limpeza de logs", "Apagar logs antigos", AppSection.LogCleanup)),
+            new("Sistema", false,
+                new NavigationItem("Configurações", "PostgreSQL, avisos e permissões", AppSection.Settings),
+                new NavigationItem("Registros", "Histórico e detalhes", AppSection.Logs),
+                new NavigationItem("Atualizar sistema", "Instalar a versão nova", AppSection.Update)),
+            new("Ajuda", true,
+                new NavigationItem("Ajuda", "Passo a passo do que fazer", AppSection.Help))
         ];
     }
 }

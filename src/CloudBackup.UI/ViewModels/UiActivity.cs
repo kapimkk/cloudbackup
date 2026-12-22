@@ -8,13 +8,16 @@ namespace CloudBackup.UI.ViewModels;
 /// </summary>
 public partial class UiActivity : ObservableObject
 {
+    private const string Ready = "Pronto.";
+
     /// <summary>Verdadeiro enquanto um backup, teste ou agendamento está em curso.</summary>
     [ObservableProperty]
     private bool _isRunning;
 
     /// <summary>Texto da barra de status.</summary>
     [ObservableProperty]
-    private string _message = "Pronto.";
+    [NotifyPropertyChangedFor(nameof(ShowStatusLine))]
+    private string _message = Ready;
 
     /// <summary>Tom do aviso.</summary>
     [ObservableProperty]
@@ -29,8 +32,8 @@ public partial class UiActivity : ObservableObject
     /// <summary>Mostra a faixa colorida de sucesso ou erro.</summary>
     public bool ShowBanner => Kind is NoticeKind.Success or NoticeKind.Error;
 
-    /// <summary>Mostra o texto neutro, inclusive durante uma execução.</summary>
-    public bool ShowStatusLine => Kind == NoticeKind.Info;
+    /// <summary>Mostra o texto neutro, inclusive durante uma execução. Parado não há o que mostrar.</summary>
+    public bool ShowStatusLine => Kind == NoticeKind.Info && Message != Ready;
 
     /// <summary>A janela não está no meio de uma operação longa.</summary>
     public bool IsIdle => !IsRunning;
@@ -61,7 +64,7 @@ public partial class UiActivity : ObservableObject
     private void Dismiss()
     {
         if (!IsRunning)
-            Info("Pronto.");
+            Info(Ready);
     }
 
     /// <summary>Atualiza o texto sem trocar o tom, para o andamento do backup.</summary>

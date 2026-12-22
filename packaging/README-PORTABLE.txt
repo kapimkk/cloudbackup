@@ -15,7 +15,7 @@ Menu lateral em grupos (clique na seta para abrir/fechar):
   Configurar backup: 1. Google Drive, 2. Backups, 3. Agendamento
   Ferramentas: Envio rápido, Restaurar, Restaurar banco, Situação das máquinas, Limpeza de logs
   Sistema: Configurações, Registros, Atualizar sistema
-Dúvidas: botão Ajuda (canto de cada tela) tem o passo a passo de cada tarefa.
+Dúvidas: Ajuda (fim do menu lateral) tem o passo a passo de cada tarefa.
 
 Atualizar: Sistema > Atualizar sistema > Atualizar agora. Baixa a versão nova,
 confere o SHA-256, troca só o programa e abre de novo. Seus dados nesta pasta não mudam.
@@ -26,7 +26,7 @@ Backup agendado: o Windows acorda o computador no horário. Em notebook, deixe n
 Ao abrir o programa, um agendamento antigo, desativado ou apontando para outra pasta é reparado sozinho.
 A tela 3. Agendamento mostra a última execução automática e tem Testar pelo Agendador (o mesmo que o Executar
 do Agendador de Tarefas). Se o Executar do Agendador não faz nada, a tarefa estava desativada: abra o programa.
-Se mover esta pasta depois de agendar, abra o painel e use Atualizar caminho no agendador (backup) e Ativar limpeza automática (logs).
+Se mover esta pasta depois de agendar, abra o painel e use Atualizar caminho (backup) e Ativar limpeza automática (logs).
 Levar para outro computador: autorize o Google uma vez, copie a pasta INTEIRA (config.json, credentials, tokens)
 e abra o CloudBackup.exe uma vez no outro computador: digite a senha mestra (uma vez por computador) e ele
 recria o agendamento. Não precisa login no Google de novo.

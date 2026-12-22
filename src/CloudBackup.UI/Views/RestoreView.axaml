@@ -5,8 +5,6 @@
              x:DataType="vm:RestoreViewModel">
   <Grid RowDefinitions="Auto,*,Auto">
     <StackPanel Spacing="8" Margin="0,0,0,12">
-      <TextBlock Classes="muted" TextWrapping="Wrap"
-                 Text="Traga de volta um backup que está na pasta do Google Drive. Escolha o arquivo, a pasta de destino e clique em Baixar."/>
       <Grid ColumnDefinitions="Auto,*">
         <Button Classes="primary" Content="Buscar backups no Drive" Command="{Binding RefreshCommand}"/>
         <TextBox Grid.Column="1" Margin="12,0,0,0" Text="{Binding Filter, Mode=TwoWay}" Watermark="Filtrar por nome, pasta ou computador"/>
@@ -25,7 +23,7 @@
       </ListBox.ItemTemplate>
     </ListBox>
 
-    <Border Grid.Row="2" Classes="card" Margin="0,12,0,0">
+    <Border Grid.Row="2" Margin="0,16,0,0">
       <StackPanel Spacing="10">
         <TextBlock Classes="field-label" Text="Salvar em"/>
         <Grid ColumnDefinitions="*,Auto,Auto">
@@ -33,9 +31,9 @@
           <Button Grid.Column="1" Margin="8,0,0,0" Content="Escolher..." Command="{Binding PickDestinationCommand}"/>
           <Button Grid.Column="2" Margin="8,0,0,0" Content="Abrir pasta" Command="{Binding OpenDestinationCommand}"/>
         </Grid>
-        <CheckBox Content="Descompactar automaticamente se for .zip" IsChecked="{Binding ExtractZip, Mode=TwoWay}"/>
+        <CheckBox Content="Descompactar automaticamente" IsChecked="{Binding ExtractZip, Mode=TwoWay}"/>
         <StackPanel Spacing="6" IsVisible="{Binding ExtractZip}">
-          <TextBlock Classes="field-label" Text="Senha do ZIP (só se tiver; em branco usa as senhas salvas nos backups)"/>
+          <TextBlock Classes="field-label" Text="Senha do ZIP (em branco usa as senhas salvas)"/>
           <TextBox Text="{Binding ZipPassword, Mode=TwoWay}" PasswordChar="•" MaxWidth="360" HorizontalAlignment="Left" MinWidth="360"/>
         </StackPanel>
         <Button Classes="primary" HorizontalAlignment="Left" Content="Baixar backup escolhido" Command="{Binding DownloadCommand}"/>

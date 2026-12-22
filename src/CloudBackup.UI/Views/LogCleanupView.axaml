@@ -6,8 +6,6 @@
              x:DataType="vm:LogCleanupViewModel">
   <Grid ColumnDefinitions="300,*">
     <DockPanel Margin="0,0,16,0">
-      <TextBlock DockPanel.Dock="Top" Classes="muted" TextWrapping="Wrap" Margin="0,0,0,10"
-                 Text="Apaga arquivos de log antigos de pastas do Windows ou do Linux. Cada regra é uma pasta com os formatos que podem sair."/>
       <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
         <Button Content="+ Nova regra" Command="{Binding AddRuleCommand}"/>
         <Button Content="Excluir" Command="{Binding RemoveRuleCommand}"/>
@@ -30,12 +28,10 @@
     </DockPanel>
 
     <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Spacing="14">
+      <StackPanel Spacing="18" Margin="0,0,16,0">
         <Border Classes="card" IsVisible="{Binding HasSuggestions}">
           <StackPanel Spacing="8">
-            <TextBlock Classes="step-title" Text="Pastas de log encontradas neste computador"/>
-            <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="Escolha uma e clique em Criar regra: a pasta e os formatos já vêm preenchidos e a simulação roda na hora. Nada é apagado sem você confirmar."/>
+            <TextBlock Classes="step-title" Text="Pastas de log encontradas"/>
             <Grid ColumnDefinitions="*,Auto,Auto">
               <ComboBox ItemsSource="{Binding Suggestions}" SelectedItem="{Binding SelectedSuggestion, Mode=TwoWay}" HorizontalAlignment="Stretch">
                 <ComboBox.ItemTemplate>
@@ -54,7 +50,7 @@
           </StackPanel>
         </Border>
 
-        <Border Classes="card" IsVisible="{Binding ShowElevation}" BorderBrush="#B8860B" BorderThickness="1">
+        <Border Classes="banner warning" IsVisible="{Binding ShowElevation}">
           <StackPanel Spacing="8">
             <TextBlock Classes="step-title" Text="Permissão necessária"/>
             <TextBlock Text="{Binding ElevationHelp}" TextWrapping="Wrap"/>
@@ -64,7 +60,7 @@
         </Border>
 
         <TextBlock Classes="muted" IsVisible="{Binding ShowEmpty}" TextWrapping="Wrap"
-                   Text="Nenhuma regra ainda. Use uma pasta encontrada acima ou clique em + Nova regra."/>
+                   Text="Nenhuma regra."/>
 
         <Border Classes="card" IsVisible="{Binding HasSelectedRule}">
           <StackPanel Spacing="12">
@@ -74,7 +70,7 @@
               <TextBox Text="{Binding SelectedRule.Name, Mode=TwoWay}" Watermark="Ex.: Logs do PostgreSQL"/>
             </StackPanel>
             <StackPanel Spacing="6">
-              <TextBlock Classes="field-label" Text="Pasta (Windows: C:\...  ·  Linux: /var/log/...)"/>
+              <TextBlock Classes="field-label" Text="Pasta"/>
               <Grid ColumnDefinitions="*,Auto,Auto">
                 <TextBox Classes="mono" Text="{Binding SelectedRule.FolderPath, Mode=TwoWay}" Watermark="Escolha ou digite o caminho completo"/>
                 <Button Grid.Column="1" Margin="8,0,0,0" Content="Escolher..." Command="{Binding PickFolderCommand}"/>
@@ -105,19 +101,17 @@
             <CheckBox Content="Incluir subpastas" IsChecked="{Binding SelectedRule.IncludeSubfolders, Mode=TwoWay}"/>
             <CheckBox Content="Remover subpastas que ficarem vazias" IsChecked="{Binding SelectedRule.DeleteEmptyFolders, Mode=TwoWay}"
                       IsEnabled="{Binding SelectedRule.IncludeSubfolders}"/>
-            <CheckBox Content="Regra ligada (entra na limpeza automática)" IsChecked="{Binding SelectedRule.IsEnabled, Mode=TwoWay}"/>
+            <CheckBox Content="Regra ligada" IsChecked="{Binding SelectedRule.IsEnabled, Mode=TwoWay}"/>
             <WrapPanel>
-              <Button Margin="0,0,8,8" Content="Simular (não apaga nada)" Command="{Binding PreviewCommand}"/>
+              <Button Margin="0,0,8,8" Content="Simular" ToolTip.Tip="Mostra o que sairia, sem apagar nada." Command="{Binding PreviewCommand}"/>
               <Button Margin="0,0,8,8" Content="Limpar agora" Command="{Binding CleanNowCommand}"
                       ToolTip.Tip="Mostra quantos arquivos serão apagados e pede confirmação."/>
               <Button Margin="0,0,8,8" Content="Salvar" Command="{Binding SaveCommand}"
                       ToolTip.Tip="Grava as regras. Se a limpeza automática estiver ligada, a tarefa do agendador é atualizada junto."/>
-              <Button Margin="0,0,8,8" Classes="primary" Content="Salvar e agendar" Command="{Binding ActivateScheduleCommand}"
-                      ToolTip.Tip="Grava e já cria a tarefa no Agendador de Tarefas (Windows) ou no crontab (Linux) com o horário abaixo."/>
             </WrapPanel>
             <StackPanel Spacing="6" IsVisible="{Binding HasPreview}">
               <TextBlock Text="{Binding PreviewSummary}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-              <Border BorderBrush="#262B36" BorderThickness="1" CornerRadius="8" Padding="8" MaxHeight="200">
+              <Border Classes="list" MaxHeight="200">
                 <ScrollViewer>
                   <ItemsControl ItemsSource="{Binding PreviewFiles}">
                     <ItemsControl.ItemTemplate>
@@ -135,8 +129,6 @@
         <Border Classes="card">
           <StackPanel Spacing="10" DataContext="{Binding Schedule}">
             <TextBlock Classes="step-title" Text="Limpeza automática"/>
-            <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="Roda todas as regras ligadas no horário escolhido, mesmo com esta janela fechada. É uma tarefa separada do backup."/>
             <StackPanel Spacing="6">
               <TextBlock Classes="field-label" Text="Frequência"/>
               <ComboBox ItemsSource="{Binding Frequencies}" SelectedItem="{Binding SelectedFrequency, Mode=TwoWay}" HorizontalAlignment="Stretch"/>
@@ -167,7 +159,7 @@
               <TextBlock Classes="field-label" Text="Expressão cron (cinco campos)"/>
               <TextBox Text="{Binding CustomCronExpression, Mode=TwoWay}" Watermark="0 3 * * *"/>
             </StackPanel>
-            <TextBlock Classes="muted" Text="{Binding Summary, StringFormat='Preferência: {0}'}" TextWrapping="Wrap"/>
+            <TextBlock Classes="muted" Text="{Binding Summary}" TextWrapping="Wrap"/>
           </StackPanel>
         </Border>
         <Border Classes="card">

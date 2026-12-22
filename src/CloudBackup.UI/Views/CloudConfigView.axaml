@@ -4,11 +4,10 @@
              x:Class="CloudBackup.UI.Views.CloudConfigView"
              x:DataType="vm:CloudConfigViewModel">
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Spacing="14" MaxWidth="760" HorizontalAlignment="Left">
+    <StackPanel Spacing="18" Width="740" HorizontalAlignment="Left">
 
       <Border Classes="card">
         <StackPanel Spacing="4">
-          <TextBlock Classes="field-label" Text="Situação da conta"/>
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Border Classes="dot ok" IsVisible="{Binding IsReady}"/>
             <Border Classes="dot pending" IsVisible="{Binding !IsReady}"/>
@@ -23,7 +22,7 @@
           <ComboBox ItemsSource="{Binding AuthTypes}"
                     SelectedItem="{Binding SelectedAuthType, Mode=TwoWay}"
                     HorizontalAlignment="Stretch"/>
-          <TextBlock Classes="muted" Text="{Binding AuthHelp}" TextWrapping="Wrap"/>
+          <TextBlock Classes="muted" Text="{Binding AuthHelp}" TextWrapping="Wrap" IsVisible="{Binding !IsOAuthSelected}"/>
         </StackPanel>
       </Border>
 
@@ -31,7 +30,7 @@
         <StackPanel Spacing="10">
           <TextBlock Classes="step-title" Text="2. Credencial"/>
 
-          <CheckBox Content="Não tenho o arquivo: vou colar os dados aqui"
+          <CheckBox Content="Não tenho o arquivo, vou colar os dados"
                     IsChecked="{Binding UseManualKey, Mode=TwoWay}"/>
 
           <StackPanel Spacing="6" IsVisible="{Binding ShowCredentialFilePicker}">
@@ -43,13 +42,13 @@
                        ToolTip.Tip="{Binding CredentialsFilePath}"/>
               <Button Grid.Column="1" Content="Escolher arquivo..." Command="{Binding PickCredentialsCommand}" Margin="8,0,0,0"/>
             </Grid>
-            <CheckBox Content="Guardar uma cópia na pasta do aplicativo (recomendado para levar em pen drive)"
+            <CheckBox Content="Guardar uma cópia na pasta do aplicativo"
                       IsChecked="{Binding CopyCredentialIntoPortableFolder, Mode=TwoWay}"/>
           </StackPanel>
 
           <StackPanel Spacing="6" IsVisible="{Binding ShowManualOAuthFields}">
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="No Google Cloud Console, em APIs e serviços → Credenciais, crie um ID do cliente OAuth do tipo App para computador e copie os dois valores. Ao salvar, o aplicativo grava credentials/client_secret.json para você."/>
+                       Text="Google Cloud Console > APIs e serviços > Credenciais > ID do cliente OAuth do tipo App para computador."/>
             <TextBlock Classes="field-label" Text="Client ID"/>
             <TextBox Classes="mono" Text="{Binding OAuthClientId, Mode=TwoWay}" Watermark="1234567890-abc.apps.googleusercontent.com"/>
             <TextBlock Classes="field-label" Text="Client secret"/>
@@ -58,7 +57,7 @@
 
           <StackPanel Spacing="6" IsVisible="{Binding ShowManualKeyFields}">
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="Copie estes valores do JSON da conta de serviço. Ao salvar, o aplicativo grava credentials/chaves.json para você."/>
+                       Text="Copie os valores do JSON da conta de serviço."/>
             <TextBlock Classes="field-label" Text="E-mail da conta de serviço (client_email)"/>
             <TextBox Text="{Binding ClientEmail, Mode=TwoWay}" Watermark="backup@meu-projeto.iam.gserviceaccount.com"/>
             <TextBlock Classes="field-label" Text="Chave privada (private_key)"/>
@@ -67,11 +66,11 @@
                      Watermark="-----BEGIN PRIVATE KEY----- ... -----END PRIVATE KEY-----"/>
             <Grid ColumnDefinitions="*,*">
               <StackPanel Spacing="6" Margin="0,0,12,0">
-                <TextBlock Classes="field-label" Text="Projeto (project_id) — sai do e-mail se ficar vazio"/>
+                <TextBlock Classes="field-label" Text="Projeto (project_id) (opcional)"/>
                 <TextBox Text="{Binding ProjectId, Mode=TwoWay}" Watermark="meu-projeto"/>
               </StackPanel>
               <StackPanel Grid.Column="1" Spacing="6">
-                <TextBlock Classes="field-label" Text="ID da chave (private_key_id) — opcional"/>
+                <TextBlock Classes="field-label" Text="ID da chave (private_key_id) (opcional)"/>
                 <TextBox Text="{Binding PrivateKeyId, Mode=TwoWay}"/>
               </StackPanel>
             </Grid>
@@ -81,27 +80,21 @@
 
       <Border Classes="card">
         <StackPanel Spacing="10">
-          <TextBlock Classes="step-title" Text="3. Pasta do Drive onde os backups vão ficar"/>
+          <TextBlock Classes="step-title" Text="3. Pasta do Drive"/>
           <TextBox Text="{Binding TargetFolderId, Mode=TwoWay}"
                    Watermark="Cole aqui o link da pasta (https://drive.google.com/drive/folders/...)"/>
-          <TextBlock Classes="muted" TextWrapping="Wrap"
-                     Text="Abra a pasta no navegador e copie o endereço da barra. O aplicativo guarda só o ID."/>
         </StackPanel>
       </Border>
 
       <Border Classes="card">
         <StackPanel Spacing="12">
-          <StackPanel Spacing="4">
-            <TextBlock Classes="step-title" Text="4. Configuração de envio"/>
-            <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="O CloudBackup cria uma pasta com este nome dentro da pasta do Drive acima e guarda tudo o que enviar dentro dela, para não misturar com outros arquivos."/>
-          </StackPanel>
+          <TextBlock Classes="step-title" Text="4. Configuração de envio"/>
 
           <StackPanel Spacing="6">
             <TextBlock Classes="field-label" Text="Nome da pasta dos backups (obrigatório)"/>
             <TextBox Text="{Binding UploadFolderName, Mode=TwoWay}" MaxLength="100"
                      Watermark="Ex.: Backups Empresa"/>
-            <TextBlock Text="{Binding UploadFolderError}" Foreground="#FF8A80" TextWrapping="Wrap"
+            <TextBlock Classes="error" Text="{Binding UploadFolderError}"
                        IsVisible="{Binding HasUploadFolderError}"/>
             <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding !HasUploadFolderError}">
               <Border Classes="dot ok" IsVisible="{Binding UploadFolderLinked}" VerticalAlignment="Center"/>
@@ -110,50 +103,26 @@
             </StackPanel>
           </StackPanel>
 
-          <Border Height="1" Background="#262B36"/>
-
           <StackPanel Spacing="8">
             <TextBlock Classes="field-label" Text="Subpastas (opcional)"/>
-            <CheckBox IsChecked="{Binding SubfolderPerComputer, Mode=TwoWay}">
-              <StackPanel Spacing="1">
-                <TextBlock Text="Por computador" FontWeight="SemiBold"/>
-                <TextBlock Classes="muted" FontSize="12" Text="{Binding ComputerOptionText}" TextWrapping="Wrap"/>
-              </StackPanel>
-            </CheckBox>
-            <CheckBox IsChecked="{Binding SubfolderPerType, Mode=TwoWay}">
-              <StackPanel Spacing="1">
-                <TextBlock Text="Por tipo" FontWeight="SemiBold"/>
-                <TextBlock Classes="muted" FontSize="12" Text="Separa em Arquivos e Bancos de dados." TextWrapping="Wrap"/>
-              </StackPanel>
-            </CheckBox>
-            <CheckBox IsChecked="{Binding SubfolderPerJob, Mode=TwoWay}">
-              <StackPanel Spacing="1">
-                <TextBlock Text="Por backup" FontWeight="SemiBold"/>
-                <TextBlock Classes="muted" FontSize="12" Text="Uma pasta para cada backup configurado, com o nome dele." TextWrapping="Wrap"/>
-              </StackPanel>
-            </CheckBox>
-            <CheckBox IsChecked="{Binding SubfolderPerMonth, Mode=TwoWay}">
-              <StackPanel Spacing="1">
-                <TextBlock Text="Por mês" FontWeight="SemiBold"/>
-                <TextBlock Classes="muted" FontSize="12" Text="Uma pasta por mês do envio (ex.: 2026-12)." TextWrapping="Wrap"/>
-              </StackPanel>
-            </CheckBox>
+            <WrapPanel>
+              <CheckBox Margin="0,0,24,0" Content="Por computador" IsChecked="{Binding SubfolderPerComputer, Mode=TwoWay}" ToolTip.Tip="{Binding ComputerOptionText}"/>
+              <CheckBox Margin="0,0,24,0" Content="Por tipo" IsChecked="{Binding SubfolderPerType, Mode=TwoWay}" ToolTip.Tip="Separa em Arquivos e Bancos de dados."/>
+              <CheckBox Margin="0,0,24,0" Content="Por backup" IsChecked="{Binding SubfolderPerJob, Mode=TwoWay}" ToolTip.Tip="Uma pasta para cada backup configurado, com o nome dele."/>
+              <CheckBox Content="Por mês" IsChecked="{Binding SubfolderPerMonth, Mode=TwoWay}" ToolTip.Tip="Uma pasta por mês do envio (ex.: 2026-12)."/>
+            </WrapPanel>
           </StackPanel>
 
-          <Border Background="#0F1115" BorderBrush="#2A3A5C" BorderThickness="1" CornerRadius="8" Padding="12,10">
-            <StackPanel Spacing="4">
-              <TextBlock Classes="field-label" Text="Onde um backup vai ficar"/>
-              <TextBlock Classes="mono" Text="{Binding UploadPreview}" TextWrapping="Wrap" Foreground="#9CC2FF"/>
-            </StackPanel>
-          </Border>
+          <StackPanel Spacing="6">
+            <TextBlock Classes="field-label" Text="Onde um backup vai ficar"/>
+            <TextBlock Classes="mono" Text="{Binding UploadPreview}" TextWrapping="Wrap"/>
+          </StackPanel>
         </StackPanel>
       </Border>
 
       <Border Classes="card">
         <StackPanel Spacing="10">
-          <TextBlock Classes="step-title" Text="5. Conectar e conferir"/>
-          <TextBlock Classes="muted" TextWrapping="Wrap"
-                     Text="Os botões abaixo salvam o formulário antes de falar com o Google."/>
+          <TextBlock Classes="step-title" Text="5. Conectar"/>
           <TextBlock Text="{Binding ConnectedAccountText}" FontWeight="SemiBold" TextWrapping="Wrap"
                      IsVisible="{Binding IsOAuthSelected}"/>
           <WrapPanel Orientation="Horizontal">

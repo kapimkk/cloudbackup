@@ -9,11 +9,11 @@
         CanResize="False"
         ShowInTaskbar="True"
         WindowStartupLocation="CenterOwner"
-        Background="#1A1A1A"
-        Foreground="#EEF1F6">
+        Background="#1F1F1F"
+        Foreground="#E6E6E6">
   <StackPanel Margin="24" Spacing="14">
-    <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
-    <TextBlock Text="{Binding Explanation}" TextWrapping="Wrap" Foreground="#B8C0CC"/>
+    <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+    <TextBlock Text="{Binding Explanation}" TextWrapping="Wrap" Foreground="#B4B4B4"/>
 
     <StackPanel Spacing="6" IsVisible="{Binding IsChange}">
       <TextBlock Text="Senha mestra atual"/>
@@ -25,7 +25,7 @@
       <TextBlock Text="{Binding PasswordLabel}"/>
       <TextBox x:Name="PasswordBox" Text="{Binding Password, Mode=TwoWay}" PasswordChar="•" RevealPassword="False"
                AutomationProperties.Name="{Binding PasswordLabel}"/>
-      <TextBlock Text="{Binding StrengthText}" FontSize="12" Foreground="#9FB3C8"/>
+      <TextBlock Text="{Binding StrengthText}" FontSize="12" Foreground="#A0A0A0"/>
     </StackPanel>
 
     <StackPanel Spacing="6" IsVisible="{Binding AsksConfirmation}">

@@ -4,15 +4,11 @@
              x:Class="CloudBackup.UI.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Spacing="14" MaxWidth="760" HorizontalAlignment="Left">
-      <TextBlock Classes="muted" TextWrapping="Wrap"
-                 Text="Só precisa mexer aqui se for fazer backup de banco de dados. A conta Google fica na aba Google Drive."/>
+    <StackPanel Spacing="18" Width="740" HorizontalAlignment="Left">
 
       <Border Classes="card">
         <StackPanel Spacing="10">
-          <TextBlock Classes="step-title" Text="PostgreSQL deste computador"/>
-          <TextBlock Classes="muted" TextWrapping="Wrap"
-                     Text="Ao salvar, host, porta, usuário e senha passam a valer para todas as tarefas PostgreSQL e para o botão Gerar dump e enviar."/>
+          <TextBlock Classes="step-title" Text="PostgreSQL"/>
           <Grid ColumnDefinitions="*,140">
             <StackPanel Spacing="6" Margin="0,0,12,0">
               <TextBlock Classes="field-label" Text="Servidor (host)"/>
@@ -44,8 +40,6 @@
             <Button Grid.Column="1" Content="Procurar automaticamente" Command="{Binding DetectProgramsCommand}"
                     ToolTip.Tip="Procura pg_dump, psql, mysqldump e mysql nas pastas padrão de instalação."/>
           </Grid>
-          <TextBlock Classes="muted" TextWrapping="Wrap"
-                     Text="Normalmente a procura automática resolve. Deixe em branco para usar o programa que estiver no PATH."/>
           <TextBlock Classes="field-label" Text="pg_dump (PostgreSQL)"/>
           <Grid ColumnDefinitions="*,Auto">
             <TextBox Classes="mono" Text="{Binding PgDumpPath, Mode=TwoWay}" Watermark="pg_dump"/>
@@ -74,11 +68,11 @@
           <TextBlock Classes="step-title" Text="Avisos e segurança"/>
           <TextBlock Classes="muted" Text="{Binding PrivilegeText}" TextWrapping="Wrap"/>
           <Button Content="Reabrir como administrador" Command="{Binding RestartElevatedCommand}" IsVisible="{Binding CanOfferElevation}" HorizontalAlignment="Left"/>
-          <CheckBox Content="Mostrar uma notificação quando um backup ou limpeza automática falhar"
+          <CheckBox Content="Notificar quando um backup ou limpeza falhar"
                     IsChecked="{Binding NotifyOnFailure, Mode=TwoWay}"/>
-          <CheckBox Content="Mostrar uma notificação também quando der tudo certo"
+          <CheckBox Content="Notificar também quando der certo"
                     IsChecked="{Binding NotifyOnSuccess, Mode=TwoWay}"/>
-          <CheckBox Content="Depois do backup agendado, avisar se algum computador da pasta parou de mandar backup"
+          <CheckBox Content="Notificar quando outro computador parar de mandar backup"
                     IsChecked="{Binding NotifyOnLateMachine, Mode=TwoWay}"/>
           <StackPanel Orientation="Horizontal" Spacing="10">
             <TextBlock Text="Considerar parado depois de" VerticalAlignment="Center"/>
@@ -89,7 +83,7 @@
             <CheckBox Content="Guardar as senhas de banco cifradas"
                       IsChecked="{Binding ProtectPasswords, Mode=TwoWay}"
                       IsEnabled="{Binding CanProtectPasswords}"/>
-            <CheckBox Content="Pasta portátil: as senhas abrem em qualquer computador (desmarque para prender a este Windows)"
+            <CheckBox Content="Senhas abrem em qualquer computador" ToolTip.Tip="Desmarque para prender as senhas a este Windows."
                       IsChecked="{Binding PasswordsTravelWithFolder, Mode=TwoWay}"
                       IsEnabled="{Binding ProtectPasswords}"
                       IsVisible="{Binding CanBindToWindows}"/>
@@ -168,8 +162,6 @@
 
       <Expander Header="Onde o aplicativo guarda os arquivos" HorizontalAlignment="Stretch">
         <StackPanel Spacing="8">
-          <TextBlock Classes="muted" TextWrapping="Wrap"
-                     Text="Tudo fica ao lado do executável. Copie a pasta inteira para levar o aplicativo e a configuração para outro computador."/>
           <Button Content="Abrir pasta do aplicativo" Command="{Binding OpenPortableFolderCommand}" HorizontalAlignment="Left"/>
           <TextBlock Classes="field-label" Text="Pasta do aplicativo"/>
           <TextBox Classes="mono" Text="{Binding PortableRoot}" IsReadOnly="True"/>

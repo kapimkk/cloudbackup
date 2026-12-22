@@ -123,7 +123,7 @@ public sealed class AvaloniaDesktopInteraction : IDesktopInteraction
             CanResize = false,
             ShowInTaskbar = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#1A1A1A"))
+            Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#1F1F1F"))
         };
 
         // Muitas opções ou textos longos (ex.: perfis do Chrome com e-mail) ficam uma por linha.

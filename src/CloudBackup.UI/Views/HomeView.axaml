@@ -4,148 +4,53 @@
              x:Class="CloudBackup.UI.Views.HomeView"
              x:DataType="vm:HomeViewModel">
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Spacing="16" MaxWidth="900" HorizontalAlignment="Left">
+    <StackPanel Width="740" HorizontalAlignment="Left">
+      <TextBlock Text="{Binding Headline}" TextWrapping="Wrap" Margin="0,0,0,14"/>
 
-      <!-- Destaque: situação geral e botão principal -->
-      <Border Classes="card hero">
+      <Border Classes="banner warning" Margin="0,0,0,14" IsVisible="{Binding MachineAlert, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
         <Grid ColumnDefinitions="*,Auto">
-          <StackPanel Spacing="10" VerticalAlignment="Center">
-            <TextBlock Text="{Binding Headline}" FontSize="20" FontWeight="Bold" TextWrapping="Wrap"/>
-            <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap"
-                       Text="O CloudBackup copia pastas, arquivos e bancos de dados para o seu Google Drive. Faça os 3 passos uma vez; depois ele roda sozinho."/>
-            <StackPanel Spacing="6" Margin="0,4,0,0">
-              <TextBlock Text="{Binding StepsText}" FontSize="12" FontWeight="SemiBold" Foreground="#BFD4FF"/>
-              <ProgressBar Minimum="0" Maximum="3" Value="{Binding StepsDone}" Height="6" CornerRadius="3" MaxWidth="360" HorizontalAlignment="Left"
-                           Foreground="#4C8DFF" Background="#26324A"/>
-            </StackPanel>
-          </StackPanel>
-          <Button Grid.Column="1" Classes="primary big" Margin="20,0,0,0" VerticalAlignment="Center"
-                  Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RunAllCommand}"
-                  ToolTip.Tip="Salva as tarefas e roda agora todos os backups ligados.">
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <PathIcon Data="{StaticResource IconPlay}" Width="16" Height="16" Foreground="White"/>
-              <TextBlock Text="Fazer backup agora"/>
-            </StackPanel>
-          </Button>
+          <TextBlock Text="{Binding MachineAlert}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+          <Button Grid.Column="1" Margin="12,0,0,0" Content="Ver máquinas" Command="{Binding GoToMachinesCommand}"/>
         </Grid>
       </Border>
 
-      <Button Classes="tile" Command="{Binding GoToMachinesCommand}" ToolTip.Tip="Abrir Situação das máquinas"
-              IsVisible="{Binding MachineAlert, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-        <Grid ColumnDefinitions="Auto,*,Auto">
-          <Border Classes="icon-bubble amber"><PathIcon Data="{StaticResource IconMachines}"/></Border>
-          <StackPanel Grid.Column="1" Spacing="3" Margin="14,0" VerticalAlignment="Center">
-            <TextBlock Classes="step-title" Text="Atenção nas máquinas"/>
-            <TextBlock Classes="muted" Text="{Binding MachineAlert}" TextWrapping="Wrap"/>
-          </StackPanel>
-          <PathIcon Grid.Column="2" Classes="arrow" Data="{StaticResource IconArrow}" VerticalAlignment="Center"/>
+      <Border Classes="line"/>
+      <Button Classes="row" Command="{Binding GoToDriveCommand}">
+        <Grid ColumnDefinitions="220,*,Auto">
+          <TextBlock Text="1. Google Drive"/>
+          <TextBlock Grid.Column="1" Text="{Binding DriveStatus}" Foreground="#A0A0A0" TextWrapping="Wrap"/>
+          <PathIcon Grid.Column="2" Data="{StaticResource IconCheck}" Width="12" Height="12" Margin="12,0,0,0" Foreground="#5B9E6B" IsVisible="{Binding DriveDone}"/>
+          <Border Grid.Column="2" Classes="dot pending" Margin="12,0,2,0" IsVisible="{Binding !DriveDone}"/>
+        </Grid>
+      </Button>
+      <Button Classes="row" Command="{Binding GoToJobsCommand}">
+        <Grid ColumnDefinitions="220,*,Auto">
+          <TextBlock Text="2. Backups"/>
+          <TextBlock Grid.Column="1" Text="{Binding JobsStatus}" Foreground="#A0A0A0" TextWrapping="Wrap"/>
+          <PathIcon Grid.Column="2" Data="{StaticResource IconCheck}" Width="12" Height="12" Margin="12,0,0,0" Foreground="#5B9E6B" IsVisible="{Binding JobsDone}"/>
+          <Border Grid.Column="2" Classes="dot pending" Margin="12,0,2,0" IsVisible="{Binding !JobsDone}"/>
+        </Grid>
+      </Button>
+      <Button Classes="row" Command="{Binding GoToScheduleCommand}">
+        <Grid ColumnDefinitions="220,*,Auto">
+          <TextBlock Text="3. Agendamento"/>
+          <TextBlock Grid.Column="1" Text="{Binding ScheduleStatus}" Foreground="#A0A0A0" TextWrapping="Wrap"/>
+          <PathIcon Grid.Column="2" Data="{StaticResource IconCheck}" Width="12" Height="12" Margin="12,0,0,0" Foreground="#5B9E6B" IsVisible="{Binding ScheduleDone}"/>
+          <Border Grid.Column="2" Classes="dot pending" Margin="12,0,2,0" IsVisible="{Binding !ScheduleDone}"/>
         </Grid>
       </Button>
 
-      <!-- Os 3 passos: o bloco inteiro é clicável e tem seta -->
-      <TextBlock Classes="step-title" Text="Configurar o backup" Margin="2,4,0,0"/>
-      <Button Classes="tile" Command="{Binding GoToDriveCommand}">
-        <Grid ColumnDefinitions="Auto,Auto,*,Auto">
-          <Border Classes="step-number done" IsVisible="{Binding DriveDone}"><PathIcon Data="{StaticResource IconCheck}" Width="16" Height="16" Foreground="#5FD08A"/></Border>
-          <Border Classes="step-number" IsVisible="{Binding !DriveDone}"><TextBlock Text="1"/></Border>
-          <Border Grid.Column="1" Classes="icon-bubble" Margin="14,0,0,0"><PathIcon Data="{StaticResource IconCloud}"/></Border>
-          <StackPanel Grid.Column="2" Spacing="3" Margin="14,0" VerticalAlignment="Center">
-            <TextBlock Classes="step-title" Text="Conectar o Google Drive"/>
-            <TextBlock Classes="muted" Text="{Binding DriveStatus}" TextWrapping="Wrap"/>
-          </StackPanel>
-          <PathIcon Grid.Column="3" Classes="arrow" Data="{StaticResource IconArrow}" VerticalAlignment="Center"/>
-        </Grid>
+      <TextBlock Classes="step-title" Text="Último backup" Margin="0,28,0,8"/>
+      <Border Classes="line"/>
+      <Button Classes="row" Command="{Binding GoToLogsCommand}" ToolTip.Tip="Abrir Registros">
+        <StackPanel Spacing="4">
+          <TextBlock Text="{Binding LastRun}" TextWrapping="Wrap" IsVisible="{Binding !LastRunFailed}"/>
+          <TextBlock Classes="error" Text="{Binding LastRun}" IsVisible="{Binding LastRunFailed}"/>
+          <TextBlock Classes="muted" Text="{Binding LastRunWhen}" IsVisible="{Binding LastRunWhen, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          <TextBlock Classes="muted" Text="{Binding LastUsage}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                     IsVisible="{Binding LastUsage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        </StackPanel>
       </Button>
-      <Button Classes="tile" Command="{Binding GoToJobsCommand}">
-        <Grid ColumnDefinitions="Auto,Auto,*,Auto">
-          <Border Classes="step-number done" IsVisible="{Binding JobsDone}"><PathIcon Data="{StaticResource IconCheck}" Width="16" Height="16" Foreground="#5FD08A"/></Border>
-          <Border Classes="step-number" IsVisible="{Binding !JobsDone}"><TextBlock Text="2"/></Border>
-          <Border Grid.Column="1" Classes="icon-bubble purple" Margin="14,0,0,0"><PathIcon Data="{StaticResource IconDatabase}"/></Border>
-          <StackPanel Grid.Column="2" Spacing="3" Margin="14,0" VerticalAlignment="Center">
-            <TextBlock Classes="step-title" Text="Escolher o que copiar"/>
-            <TextBlock Classes="muted" Text="{Binding JobsStatus}" TextWrapping="Wrap"/>
-          </StackPanel>
-          <PathIcon Grid.Column="3" Classes="arrow" Data="{StaticResource IconArrow}" VerticalAlignment="Center"/>
-        </Grid>
-      </Button>
-      <Button Classes="tile" Command="{Binding GoToScheduleCommand}">
-        <Grid ColumnDefinitions="Auto,Auto,*,Auto">
-          <Border Classes="step-number done" IsVisible="{Binding ScheduleDone}"><PathIcon Data="{StaticResource IconCheck}" Width="16" Height="16" Foreground="#5FD08A"/></Border>
-          <Border Classes="step-number" IsVisible="{Binding !ScheduleDone}"><TextBlock Text="3"/></Border>
-          <Border Grid.Column="1" Classes="icon-bubble amber" Margin="14,0,0,0"><PathIcon Data="{StaticResource IconClock}"/></Border>
-          <StackPanel Grid.Column="2" Spacing="3" Margin="14,0" VerticalAlignment="Center">
-            <TextBlock Classes="step-title" Text="Escolher quando copiar"/>
-            <TextBlock Classes="muted" Text="{Binding ScheduleStatus}" TextWrapping="Wrap"/>
-          </StackPanel>
-          <PathIcon Grid.Column="3" Classes="arrow" Data="{StaticResource IconArrow}" VerticalAlignment="Center"/>
-        </Grid>
-      </Button>
-
-      <!-- Último resultado -->
-      <Button Classes="tile" Command="{Binding GoToLogsCommand}" ToolTip.Tip="Abrir Registros">
-        <Grid ColumnDefinitions="Auto,*,Auto">
-          <Border Classes="icon-bubble green" IsVisible="{Binding !LastRunFailed}"><PathIcon Data="{StaticResource IconCheck}"/></Border>
-          <Border Classes="icon-bubble amber" IsVisible="{Binding LastRunFailed}"><PathIcon Data="{StaticResource IconDocument}"/></Border>
-          <StackPanel Grid.Column="1" Spacing="3" Margin="14,0" VerticalAlignment="Center">
-            <TextBlock Classes="muted" Text="Último resultado"/>
-            <TextBlock Text="{Binding LastRun}" TextWrapping="Wrap" FontWeight="SemiBold"/>
-            <TextBlock Classes="muted" Text="{Binding LastRunWhen}" IsVisible="{Binding LastRunWhen, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-            <TextBlock Classes="muted" Text="{Binding LastUsage}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
-                       IsVisible="{Binding LastUsage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-            <TextBlock Classes="muted" IsVisible="{Binding LastRunFailed}" TextWrapping="Wrap" Text="Houve falha. Clique para ver os detalhes em Registros."/>
-          </StackPanel>
-          <PathIcon Grid.Column="2" Classes="arrow" Data="{StaticResource IconArrow}" VerticalAlignment="Center"/>
-        </Grid>
-      </Button>
-
-      <!-- Ferramentas -->
-      <TextBlock Classes="step-title" Text="Ferramentas" Margin="2,4,0,0"/>
-      <UniformGrid Columns="4">
-        <Button Classes="tile" Margin="0,0,10,0"
-                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenModuleCommand}" CommandParameter="{x:Static vm:AppSection.Send}">
-          <StackPanel Spacing="10">
-            <Grid ColumnDefinitions="*,Auto">
-              <Border Classes="icon-bubble" HorizontalAlignment="Left"><PathIcon Data="{StaticResource IconSend}"/></Border>
-              <PathIcon Grid.Column="1" Classes="arrow" Data="{StaticResource IconArrow}" VerticalAlignment="Top"/>
-            </Grid>
-            <TextBlock Classes="step-title" Text="Envio rápido"/>
-            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Mandar um arquivo ou pasta agora, uma vez só."/>
-          </StackPanel>
-        </Button>
-        <Button Classes="tile" Margin="0,0,10,0"
-                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenModuleCommand}" CommandParameter="{x:Static vm:AppSection.Restore}">
-          <StackPanel Spacing="10">
-            <Grid ColumnDefinitions="*,Auto">
-              <Border Classes="icon-bubble green" HorizontalAlignment="Left"><PathIcon Data="{StaticResource IconDownload}"/></Border>
-              <PathIcon Grid.Column="1" Classes="arrow" Data="{StaticResource IconArrow}" VerticalAlignment="Top"/>
-            </Grid>
-            <TextBlock Classes="step-title" Text="Restaurar"/>
-            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Baixar de volta um backup que está no Drive."/>
-          </StackPanel>
-        </Button>
-        <Button Classes="tile" Margin="0,0,10,0"
-                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenModuleCommand}" CommandParameter="{x:Static vm:AppSection.LogCleanup}">
-          <StackPanel Spacing="10">
-            <Grid ColumnDefinitions="*,Auto">
-              <Border Classes="icon-bubble amber" HorizontalAlignment="Left"><PathIcon Data="{StaticResource IconBroom}"/></Border>
-              <PathIcon Grid.Column="1" Classes="arrow" Data="{StaticResource IconArrow}" VerticalAlignment="Top"/>
-            </Grid>
-            <TextBlock Classes="step-title" Text="Limpeza de logs"/>
-            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Apagar logs antigos, na hora ou agendado."/>
-          </StackPanel>
-        </Button>
-        <Button Classes="tile"
-                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenModuleCommand}" CommandParameter="{x:Static vm:AppSection.Help}">
-          <StackPanel Spacing="10">
-            <Grid ColumnDefinitions="*,Auto">
-              <Border Classes="icon-bubble purple" HorizontalAlignment="Left"><PathIcon Data="{StaticResource IconHelp}"/></Border>
-              <PathIcon Grid.Column="1" Classes="arrow" Data="{StaticResource IconArrow}" VerticalAlignment="Top"/>
-            </Grid>
-            <TextBlock Classes="step-title" Text="Ajuda"/>
-            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Passo a passo de cada tarefa."/>
-          </StackPanel>
-        </Button>
-      </UniformGrid>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

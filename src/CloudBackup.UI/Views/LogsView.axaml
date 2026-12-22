@@ -21,8 +21,8 @@
              AcceptsReturn="True"
              TextWrapping="NoWrap"/>
 
-    <Expander Grid.Row="2" Margin="0,12,0,0" Header="Avançado: modelos de comando de banco (db_commands.json)" HorizontalAlignment="Stretch">
-    <Border Classes="card" MaxHeight="220">
+    <Expander Grid.Row="2" Margin="0,12,0,0" Header="Avançado: modelos de comando de banco" HorizontalAlignment="Stretch">
+    <Border MaxHeight="220">
       <DockPanel>
         <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
           <TextBlock Classes="muted" Text="{Binding Catalog.CatalogFilePath}" TextWrapping="Wrap"/>

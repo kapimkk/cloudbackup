@@ -1,54 +1,35 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CloudBackup.UI.ViewModels"
-             xmlns:svc="using:CloudBackup.UI.Services"
              x:Class="CloudBackup.UI.Views.HelpView"
              x:DataType="vm:HelpViewModel">
   <DockPanel>
     <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,14">
-      <TextBox Text="{Binding Search, Mode=TwoWay}" Watermark="O que você quer fazer? Ex.: agendar, restaurar, senha, logs"/>
+      <TextBox Text="{Binding Search, Mode=TwoWay}" Watermark="Procurar"/>
       <Button Grid.Column="1" Margin="10,0,0,0" Content="Abrir / fechar todos" Command="{Binding ExpandAllCommand}"/>
     </Grid>
     <TextBlock DockPanel.Dock="Top" Classes="muted" IsVisible="{Binding NothingFound}"
-               Text="Nada encontrado. Tente outra palavra, como Drive, backup, agendar ou logs."/>
+               Text="Nada encontrado."/>
 
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-      <ItemsControl ItemsSource="{Binding Topics}">
+      <ItemsControl ItemsSource="{Binding Topics}" Margin="0,0,16,0">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:HelpTopic">
-            <Expander IsExpanded="{Binding IsExpanded, Mode=TwoWay}" Margin="0,0,0,10" Padding="18,14">
-              <Expander.Header>
-                <Grid ColumnDefinitions="Auto,*" Margin="0,6">
-                  <Border Classes="icon-bubble" VerticalAlignment="Center">
-                    <PathIcon Data="{Binding Icon, Converter={x:Static svc:IconConverter.Instance}}"/>
-                  </Border>
-                  <StackPanel Grid.Column="1" Margin="14,0,0,0" Spacing="2" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                    <TextBlock Text="{Binding Summary}" Classes="muted" TextWrapping="Wrap"/>
-                  </StackPanel>
-                </Grid>
-              </Expander.Header>
+            <Expander IsExpanded="{Binding IsExpanded, Mode=TwoWay}" Margin="0,0,0,4" Padding="16,12" Header="{Binding Title}">
               <StackPanel Spacing="10">
                 <ItemsControl ItemsSource="{Binding Steps}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:HelpStep">
-                      <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,10">
-                        <Border Classes="step-number" Width="28" Height="28" CornerRadius="14" VerticalAlignment="Top">
-                          <TextBlock Text="{Binding Number}" FontSize="12"/>
-                        </Border>
-                        <TextBlock Grid.Column="1" Margin="12,4,0,0" Text="{Binding Text}" TextWrapping="Wrap" LineHeight="20"/>
+                      <Grid ColumnDefinitions="28,*" Margin="0,0,0,8">
+                        <TextBlock Text="{Binding Number, StringFormat='{}{0}.'}" Foreground="#A0A0A0"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap"/>
                       </Grid>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <Button Classes="primary" HorizontalAlignment="Left" IsVisible="{Binding HasTarget}"
+                <Button HorizontalAlignment="Left" IsVisible="{Binding HasTarget}" Content="{Binding TargetLabel}"
                         Command="{Binding $parent[ItemsControl].((vm:HelpViewModel)DataContext).OpenCommand}"
-                        CommandParameter="{Binding}">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock Text="{Binding TargetLabel}" VerticalAlignment="Center"/>
-                    <PathIcon Data="{StaticResource IconArrow}" Width="14" Height="14" Foreground="White"/>
-                  </StackPanel>
-                </Button>
+                        CommandParameter="{Binding}"/>
               </StackPanel>
             </Expander>
           </DataTemplate>

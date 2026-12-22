@@ -29,7 +29,6 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly BackupRunController _runner;
     private readonly UiActivity _activity;
     private readonly StartupState _startup;
-    private readonly PortablePaths _paths;
     private readonly IDesktopInteraction _updateDesktop;
 
     /// <summary>Cria a casca com os quatro módulos.</summary>
@@ -49,7 +48,6 @@ public partial class MainWindowViewModel : ObservableObject
         BackupRunController runner,
         UiActivity activity,
         StartupState startup,
-        PortablePaths paths,
         IDesktopInteraction desktop,
         DbRestoreViewModel dbRestore,
         MachinesViewModel machines)
@@ -72,7 +70,6 @@ public partial class MainWindowViewModel : ObservableObject
         _runner = runner;
         _activity = activity;
         _startup = startup;
-        _paths = paths;
         Groups = NavigationGroup.CreateAll();
         Sections = Groups.SelectMany(group => group.Items).ToList();
         SelectedNavigation = Sections[0];
@@ -107,10 +104,9 @@ public partial class MainWindowViewModel : ObservableObject
         };
         _jobs.PropertyChanged += (_, args) =>
         {
-            if (args.PropertyName is nameof(JobsViewModel.JobCount) or nameof(JobsViewModel.EnabledJobCount) or nameof(JobsViewModel.HasLoaded))
+            if (args.PropertyName is nameof(JobsViewModel.JobCount) or nameof(JobsViewModel.HasLoaded))
             {
                 OnPropertyChanged(nameof(JobCount));
-                OnPropertyChanged(nameof(EnabledJobCount));
                 RunAllCommand.NotifyCanExecuteChanged();
             }
         };
@@ -171,10 +167,6 @@ public partial class MainWindowViewModel : ObservableObject
         if (item is not null)
             SelectedNavigation = item;
     }
-
-    /// <summary>Abre um módulo pelo nome (usado pelos blocos do Início).</summary>
-    [RelayCommand]
-    private void OpenModule(AppSection section) => NavigateTo(section);
 
     private void RefreshStepStatus()
     {
@@ -244,11 +236,8 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>Aviso e ocupação compartilhados.</summary>
     public UiActivity Activity => _activity;
 
-    /// <summary>Versão exibida no rodapé.</summary>
+    /// <summary>Versão exibida na barra lateral.</summary>
     public string AppVersion { get; } = typeof(MainWindowViewModel).Assembly.GetName().Version?.ToString(3) ?? "0.1.0";
-
-    /// <summary>Pasta em que o executável guarda config.json.</summary>
-    public string PortableRoot => _paths.RootDirectory;
 
     /// <summary>Seção escolhida.</summary>
     [ObservableProperty]
@@ -260,9 +249,6 @@ public partial class MainWindowViewModel : ObservableObject
 
     /// <summary>Quantidade de tarefas na memória.</summary>
     public int JobCount => _jobs.JobCount;
-
-    /// <summary>Quantidade de tarefas habilitadas na memória.</summary>
-    public int EnabledJobCount => _jobs.EnabledJobCount;
 
     /// <summary>Início visível.</summary>
     public bool IsHomeSelected => SelectedSection == AppSection.Home;

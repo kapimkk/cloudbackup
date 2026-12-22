@@ -131,7 +131,7 @@ A aba **Envio** usa `DriveDeskService`. Pastas e arquivos viram um ZIP em `backu
 
 As duas formas de conta (OAuth e conta de serviço) ficam em **1. Google Drive**. `ServiceAccountDocument` grava `credentials/chaves.json` no formato do Google. A chave privada não entra no `config.json`. O OAuth usa o `client_secret` de um aplicativo para computador, escolhido ou colado (Client ID e Client secret). O passo a passo das duas contas está em `docs/conta-google.md`. Ao entrar em Configurações ou em Google Drive, a tela relê o `config.json`, para uma seção não gravar por cima da outra com dados velhos. O ícone do executável Windows é `Assets/app.ico`.
 
-A seção de agendamento mostra `ScheduleStatusInfo`. **Configurar no agendador do sistema** grava a preferência e chama `RegisterOrUpdateScheduleAsync`. Se `PathMismatchWarning` estiver ligado, **Atualizar caminho no agendador** faz o mesmo com o executável atual. **Remover agendamento automático** chama `UnregisterScheduleAsync`. A consulta de estado não marca a janela como ocupada.
+A seção de agendamento mostra `ScheduleStatusInfo`. **Configurar no agendador do sistema** grava a preferência e chama `RegisterOrUpdateScheduleAsync`. Se `PathMismatchWarning` estiver ligado, **Atualizar caminho** faz o mesmo com o executável atual. **Remover agendamento automático** chama `UnregisterScheduleAsync`. A consulta de estado não marca a janela como ocupada.
 
 ## Configuração de envio
 

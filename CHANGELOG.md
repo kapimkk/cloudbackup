@@ -2,6 +2,13 @@
 
 Cada push na `main` gera uma versão (número automático). Para escrever a nota de uma versão, crie a seção `## [X.Y.Z]` com o número que ela vai receber; sem seção, a nota lista os commits desde a versão anterior.
 
+## [1.4.12]
+
+- **Visual mais simples.** Saíram as legendas embaixo de cada item do menu e dos títulos, o logo em degradê, os ícones coloridos, as etiquetas arredondadas e os cartões. As telas usam cinza neutro, listas simples e linhas separando as seções.
+- **Início** virou uma lista curta: os três passos com a situação de cada um, o último backup e, se houver, o aviso de máquina parada. As ferramentas ficam só no menu lateral.
+- Textos explicativos encurtados ou movidos para a dica ao passar o mouse; o passo a passo completo continua em Ajuda. Avisos importantes (senha do ZIP, erros, confirmações) continuam na tela.
+- Nenhuma função foi removida.
+
 ## [1.4.11]
 
 - **Situação das máquinas** (Ferramentas): lê a pasta do Drive e mostra cada computador que manda backup, o último backup, o espaço usado e o espaço da conta Google. Quem para de mandar aparece destacado aqui e no Início, e depois do backup agendado o sistema mostra uma notificação (no máximo uma por dia para cada aviso). O prazo fica em Configurações (padrão 2 dias; um backup semanal espera o próprio intervalo). **Não avisar mais** serve para computadores aposentados.

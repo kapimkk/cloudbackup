@@ -4,11 +4,10 @@
              x:Class="CloudBackup.UI.Views.SchedulerView"
              x:DataType="vm:SchedulerViewModel">
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-    <Border Classes="card" MaxWidth="720" HorizontalAlignment="Left">
+    <Border Width="740" HorizontalAlignment="Left">
       <StackPanel Spacing="14">
         <StackPanel Spacing="4">
-          <TextBlock Classes="field-label" Text="Agendador detectado"/>
-          <TextBlock Text="{Binding PlatformName}" FontSize="18" FontWeight="SemiBold"/>
+          <TextBlock Classes="step-title" Text="{Binding PlatformName}"/>
           <TextBlock Classes="muted" Text="{Binding StatusSummary}" TextWrapping="Wrap"/>
           <TextBlock Classes="muted"
                      Text="{Binding RegisteredExecutableDisplay}"
@@ -42,16 +41,14 @@
         <Border Classes="banner warning" IsVisible="{Binding PathMismatchWarning}">
           <StackPanel Spacing="10">
             <TextBlock TextWrapping="Wrap"
-                       Text="A pasta portátil foi movida. O agendador ainda aponta para o executável antigo. Atualize o caminho para o backup voltar a rodar nesta pasta."/>
+                       Text="A pasta do programa mudou de lugar e o agendador ainda aponta para a antiga."/>
             <Button Classes="primary"
-                    Content="Atualizar caminho no agendador"
+                    Content="Atualizar caminho"
                     Command="{Binding UpdatePathCommand}"
                     HorizontalAlignment="Left"/>
           </StackPanel>
         </Border>
 
-        <TextBlock Classes="muted" TextWrapping="Wrap"
-                   Text="Escolha quando os backups ligados devem rodar sozinhos. Depois clique em Ativar agendamento: o Windows passa a rodar o backup mesmo com esta janela fechada e acorda o computador se ele estiver dormindo."/>
         <StackPanel Spacing="6">
           <TextBlock Classes="field-label" Text="Frequência"/>
           <ComboBox ItemsSource="{Binding Frequencies}"
@@ -89,14 +86,12 @@
           <TextBox Text="{Binding CustomCronExpression, Mode=TwoWay}" Watermark="0 2 * * 1,5"/>
         </StackPanel>
         <TextBlock Classes="muted" Text="{Binding ScheduleSummary}" TextWrapping="Wrap"/>
-        <TextBlock Classes="muted" TextWrapping="Wrap"
-                   Text="No Windows a tarefa fica oculta, na sua conta: acorda o computador no horário e, se ele estava desligado, roda o backup perdido assim que você entrar. Ela precisa da sua sessão do Windows aberta (pode estar bloqueada). No Linux só a linha desta aplicação entra no crontab."/>
         <WrapPanel Orientation="Horizontal">
           <Button Classes="primary"
                   Margin="0,0,8,8"
                   Content="Ativar agendamento"
                   Command="{Binding ConfigureCommand}"
-                  ToolTip.Tip="Salva o horário e registra (ou atualiza) a tarefa no Agendador de Tarefas do Windows ou no crontab."/>
+                  ToolTip.Tip="O backup roda mesmo com esta janela fechada. No Windows, a sua sessão precisa estar aberta (pode estar bloqueada)."/>
           <Button Content="Testar pelo Agendador"
                   Margin="0,0,8,8"
                   Command="{Binding TestRunCommand}"
